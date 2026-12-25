@@ -77,7 +77,7 @@ Shiny también está para Windows, con su propio **modo escritorio**: la hora en
 Shiny para Windows puede poner en tu perfil de Discord la canción que suena, con su portada y el tiempo. Habla solo con la aplicación de Discord abierta en la misma computadora: no inicia sesión con tu cuenta ni publica nada.
 
 <div align="center">
-<img src="docs/images/readme/discord.png" alt="Ajustes de Shiny para Windows: Discord conectado" width="100%" />
+<img src="docs/images/readme/discord.png" alt="Ajustes de Shiny para Windows con Discord conectado, y la canción en el perfil de Discord" width="100%" />
 </div>
 
 1. Entra a [discord.com/developers/applications](https://discord.com/developers/applications) con tu cuenta de Discord y pulsa **New Application**. El nombre que le pongas, por ejemplo «Shiny», es el que se verá como «Escuchando Shiny».
