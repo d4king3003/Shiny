@@ -30,7 +30,7 @@
 <p align="center">
   <img src="docs/images/readme/home.png" width="30%" alt="Inicio, con las recomendaciones sobre el retrato del artista">
   &nbsp;
-  <img src="docs/images/readme/player.png" width="30%" alt="El reproductor Cartel con la portada grande">
+  <img src="docs/images/readme/player.png" width="30%" alt="El reproductor Cartel con LOKERA de Rauw Alejandro">
   &nbsp;
   <img src="docs/images/readme/lyrics.png" width="30%" alt="La letra sincronizada, palabra por palabra">
 </p>
