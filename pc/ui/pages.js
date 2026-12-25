@@ -758,11 +758,18 @@
       const pc = el("button", "card make");
       pc.append(el("div", "plus", "⇆"), el("strong", null, "Traer de Shiny PC"));
       pc.addEventListener("click", async () => { if (await window.shiny.importPc(false)) { lists = read("shiny.lists"); libraryChanged(); show(); } });
-      const loved = el("button", "card list");
-      const heartBox = el("div", "plus loved");
-      heartBox.innerHTML = window.ShinyIcons.icon("heartFull");
-      loved.append(heartBox, el("strong", null, "Canciones que te gustan"), el("span", null, count(likes.length)));
-      loved.addEventListener("click", () => { libraryTab = "likes"; show(); });
+      // The liked songs too, as on the phone: four of their covers on the sleeve, the heart while there are none.
+      const likedArts = [...new Set(likes.map((s) => s.art).filter(Boolean))].slice(0, 4);
+      let likedFill;
+      if (likedArts.length) {
+        likedFill = el("div", "mosaic");
+        if (likedArts.length < 4) likedFill.append(img(likedArts[0]));
+        else { likedFill.append(...likedArts.map((a) => img(a))); likedFill.classList.add("four"); }
+      } else {
+        likedFill = el("div", "plus loved");
+        likedFill.innerHTML = window.ShinyIcons.icon("heartFull");
+      }
+      const loved = vinylCard("likes", likedFill, likedArts[0], "Canciones que te gustan", count(likes.length), () => { libraryTab = "likes"; show(); });
       grid.append(loved, ...lists.map((l) => listCard(l)), make, link, pc);
       page.append(grid);
       return;
@@ -1099,11 +1106,34 @@
     box.classList.toggle("four", arts.length >= 4);
     return box;
   }
-  function listCard(l) {
-    const c = el("button", "card list");
-    c.append(mosaic(l), el("strong", null, l.title), el("span", null, count(l.songs.length)));
-    c.addEventListener("click", () => open("list", l.id));
+  // A list as a record in its sleeve, as on the phone: the sleeve its mosaic, the record peeking out to the right
+  // with the first cover on its label. Opened, the record slides further out and turns; back on the list, it slides
+  // home again.
+  let leftFrom = null;
+  function vinylCard(key, sleeveFill, label, title, detail, onOpen) {
+    const c = el("button", "card vinyl");
+    const art = el("div", "vinyl-art"), disc = el("div", "disc"), turn = el("div", "disc-turn"), sleeve = el("div", "sleeve");
+    const face = el("div", "disc-label");
+    if (label) face.append(img(label));
+    turn.append(face, el("i", "disc-hole"));
+    disc.append(turn);
+    sleeve.append(sleeveFill);
+    art.append(disc, sleeve);
+    c.append(art, el("strong", null, title), el("span", null, detail));
+    if (leftFrom === key) { c.classList.add("home"); leftFrom = null; }
+    c.addEventListener("click", () => {
+      if (c.classList.contains("opening")) return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { onOpen(); return; }
+      c.classList.remove("home");
+      c.classList.add("opening");
+      leftFrom = key;
+      setTimeout(onOpen, 300);
+    });
     return c;
+  }
+  function listCard(l) {
+    const first = photoUrl(l.id) ?? l.songs.map((s) => s.art).find(Boolean);
+    return vinylCard(`list:${l.id}`, mosaic(l), first, l.title, count(l.songs.length), () => open("list", l.id));
   }
   /** Another recording of the song at [i] in [l], chosen from what the catalogue has. */
   function changeVersion(l, i) {
