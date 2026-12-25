@@ -243,7 +243,8 @@ fun SettingsScreen() {
                     }
                     Rule()
                 }
-                Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+                // Cartel keeps its lyrics in the player itself, in its own way: the drawing isn't used there.
+                if (playerDesign != 1) Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
                     // A little drawing of each, so the names mean something before choosing.
                     Txt("Cómo se dibujan las letras", Type.TitleSmall)
                     Spacer(Modifier.height(14.dp))
@@ -253,7 +254,7 @@ fun SettingsScreen() {
                         PreviewTile("Línea", lyricsStyle == 1, Modifier.weight(1f), 0.8f, { settings.setLyricsStyle(1) }) { LineSample() }
                     }
                 }
-                Rule()
+                if (playerDesign != 1) Rule()
                 Toggle(
                     "Letras en alfabeto latino",
                     "Coreano, chino, japonés y más, en letras latinas.",
