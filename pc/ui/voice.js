@@ -51,10 +51,12 @@
     const field = (name, type, value) => { const l = el("label", null, name), i = el("input"); i.type = type; i.value = value; i.spellcheck = false; i.autocomplete = "off"; l.append(i); return [l, i]; };
     let known = v.client;
     if (!known) try { known = JSON.parse(localStorage.getItem("shiny.discord") || "null")?.client; } catch { /* none kept */ }
-    const [idBox, id] = field("Client ID", "text", known ?? "");
+    // A kept ID is never shown: an empty field keeps it.
+    const [idBox, id] = field("Client ID", "text", "");
+    if (known) id.placeholder = "Client ID guardado";
     const [secretBox, secret] = field(v.client ? "Client Secret (vacío: el guardado)" : "Client Secret", "password", "");
     const go = el("button", "v-go", "Conectar");
-    const send = () => { invoke("voice_connect", { client: id.value.trim(), secret: secret.value.trim() }); secret.value = ""; };
+    const send = () => { invoke("voice_connect", { client: id.value.trim() || (v.client ? "" : known ?? ""), secret: secret.value.trim() }); secret.value = ""; };
     go.addEventListener("click", send);
     for (const i of [id, secret]) i.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
     const parts = [el("h3", null, "Conectar Discord"), el("p", null, "De tu aplicación en el portal de Discord, en OAuth2. Ahí, en Redirects, debe estar http://127.0.0.1:8898/callback"), idBox, secretBox, go];

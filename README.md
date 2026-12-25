@@ -62,15 +62,30 @@ Necesita Android 10 o superior. Cuando sale una versión nueva, Shiny avisa dent
 <img src="docs/images/readme/pc.png" alt="Shiny para Windows en modo escritorio, junto al teléfono" width="100%" />
 </div>
 
-Shiny también está para Windows, con su propio **modo escritorio**: la hora en grande, lo que sigue, la portada y la letra sobre el video de la canción, con una luz en los bordes que sigue el ritmo.
+Shiny también está para Windows: la misma música, tus mismas listas y un **modo escritorio** pensado para dejarlo en pantalla mientras suena.
 
 - **Se vincula con tu teléfono** con un código QR: llegan tus me gusta, tus listas y tu historial, para que el Perfil y las recomendaciones cuenten lo que escuchas en los dos.
 - **Instalador o portátil.** `Shiny-PC-…-setup.exe` instala con accesos directos; `Shiny-PC-…-portable.exe` se abre sin instalar y guarda todo en una carpeta a su lado.
 
-<p align="center">
-  <img src="docs/images/readme/pc-home.png" width="49%" alt="Shiny para Windows: la página Escuchar">
-  <img src="docs/images/readme/pc-desk.png" width="49%" alt="El modo escritorio con la letra sobre el video">
-</p>
+<div align="center">
+<img src="docs/images/readme/pc-home.png" width="80%" alt="Shiny para Windows: la página Escuchar" />
+</div>
+
+### Modo escritorio
+
+<div align="center">
+<img src="docs/images/readme/pc-desk.png" width="100%" alt="El modo escritorio con LOKERA: la hora, lo que sigue, la portada, la letra sobre el video y el panel de Discord" />
+</div>
+
+Se abre con **Modo escritorio**, abajo a la izquierda, y llena toda la pantalla:
+
+- **La hora y la fecha en grande**, en el color de la portada.
+- **Lo que sigue**, a la izquierda, con la canción que suena marcada; puedes saltar a cualquiera o pedir otras canciones después de esta.
+- **La portada al centro**, que puedes ocultar o cambiar por un carrusel de portadas.
+- **La letra palabra por palabra** sobre el video de la canción, y «Otras letras» si quieres buscar otra versión.
+- **Una luz en los bordes** que toma los colores de la portada y sigue el ritmo.
+- **Los controles abajo**: me gusta, Automix, ecualizador, volumen y buscar sin salir del modo escritorio.
+- **Tu canal de voz de Discord**, a la derecha: quién está, silenciar el micrófono, ensordecer, compartir pantalla y salir del canal.
 
 ### Mostrar en Discord lo que escuchas
 
@@ -86,6 +101,12 @@ Shiny para Windows puede poner en tu perfil de Discord la canción que suena, co
 4. Deja **Mostrar lo que escuchas** en **Activado** y ten Discord abierto. Cuando diga **Conectado**, pon una canción: aparecerá en tu perfil.
 
 El número queda guardado y Shiny no lo vuelve a mostrar: la casilla dice «Client ID guardado». Para cambiarlo, escribe otro y pulsa **Usar**.
+
+**Para el panel de voz del modo escritorio**, Discord pide además permiso con OAuth2:
+
+1. En la misma aplicación del portal, entra a **OAuth2**, copia el **Client Secret** y, en **Redirects**, agrega `http://127.0.0.1:8898/callback`.
+2. En el modo escritorio, abre el botón de Discord de la derecha, pega el Client ID y el Client Secret y pulsa **Conectar**.
+3. Discord te pregunta si dejas que tu aplicación vea tu canal de voz: acepta y el panel muestra tu sala. El secreto se guarda en tu computadora y no se vuelve a mostrar.
 
 ## Privacidad
 
