@@ -70,7 +70,7 @@ Shiny también está para Windows: la misma música, tus mismas listas y un **mo
 - **Instalador o portátil.** `Shiny-PC-…-setup.exe` instala con accesos directos; `Shiny-PC-…-portable.exe` se abre sin instalar y guarda todo en una carpeta a su lado.
 
 <div align="center">
-<img src="docs/images/readme/pc-home.png" width="80%" alt="Shiny para Windows: la página Escuchar" />
+<img src="docs/images/readme/pc-escuchar.png" width="80%" alt="Shiny para Windows: la página Escuchar" />
 </div>
 
 ### Modo escritorio
