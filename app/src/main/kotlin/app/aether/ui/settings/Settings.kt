@@ -53,6 +53,12 @@ import app.aether.core.designsystem.component.LightCross
 import app.aether.core.designsystem.component.Txt
 import app.aether.core.designsystem.component.quietClick
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import app.aether.core.designsystem.theme.Ink
 import app.aether.core.designsystem.theme.Space
 import app.aether.core.designsystem.theme.Type
@@ -181,13 +187,34 @@ fun SettingsScreen() {
                     Spacer(Modifier.width(18.dp))
                     GlassPill("Abrir", small = true, trailingIcon = Glyph.Forward, onClick = { actions.nav.open(Route.PlayerMods) })
                 }
-                Choice(
-                    title = "La portada",
-                    detail = null,
-                    options = listOf("Original", "Mono", "Semitono", "ASCII", "Tramado"),
-                    selected = artwork.mod(ArtTreatment.Cycle.size),
-                    onSelect = { settings.setArtwork(it) },
-                )
+                // The cover's print only shows on the Dial, so it's offered only while the Dial is the player.
+                if (playerDesign == 0) {
+                    val playing by container.playback.state.collectAsStateWithLifecycle()
+                    val cover = playing.current?.artwork
+                    val names = listOf("Original", "Mono", "Semitono", "ASCII", "Tramado")
+                    if (cover == null || cover.isEmpty) Choice(
+                        title = "La portada",
+                        detail = null,
+                        options = names,
+                        selected = artwork.mod(ArtTreatment.Cycle.size),
+                        onSelect = { settings.setArtwork(it) },
+                    ) else Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+                        // Each print shown on the song that's on now.
+                        Txt("La portada", Type.TitleSmall)
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            names.forEachIndexed { i, name ->
+                                PreviewTile(name, artwork.mod(ArtTreatment.Cycle.size) == i, Modifier.width(104.dp), 1f, { settings.setArtwork(i) }) {
+                                    app.aether.core.designsystem.art.TreatedArtwork(cover, ArtTreatment.Cycle[i], Modifier.fillMaxSize(), sizeHintPx = 300, animateGrain = true)
+                                }
+                            }
+                        }
+                    }
+                    Rule()
+                }
                 Toggle(
                     "Letras sincronizadas",
                     "Al compás de la canción, palabra por palabra.",
@@ -216,13 +243,17 @@ fun SettingsScreen() {
                     }
                     Rule()
                 }
-                Choice(
-                    title = "Cómo se dibujan las letras",
-                    detail = null,
-                    options = listOf("Verso", "Constelaciones", "Línea"),
-                    selected = when (lyricsStyle) { 2 -> 0; 1 -> 2; else -> 1 },
-                    onSelect = { settings.setLyricsStyle(when (it) { 0 -> 2; 2 -> 1; else -> 0 }) },
-                )
+                Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+                    // A little drawing of each, so the names mean something before choosing.
+                    Txt("Cómo se dibujan las letras", Type.TitleSmall)
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PreviewTile("Verso", lyricsStyle == 2, Modifier.weight(1f), 0.8f, { settings.setLyricsStyle(2) }) { VerseSample() }
+                        PreviewTile("Constelaciones", lyricsStyle == 0, Modifier.weight(1f), 0.8f, { settings.setLyricsStyle(0) }) { StarsSample() }
+                        PreviewTile("Línea", lyricsStyle == 1, Modifier.weight(1f), 0.8f, { settings.setLyricsStyle(1) }) { LineSample() }
+                    }
+                }
+                Rule()
                 Toggle(
                     "Letras en alfabeto latino",
                     "Coreano, chino, japonés y más, en letras latinas.",
@@ -581,6 +612,79 @@ private fun Section(number: String, title: String, content: @Composable ColumnSc
         Spacer(Modifier.height(12.dp))
         Rule()
         content()
+    }
+}
+
+/** A small picture with its name under it, outlined when it's the one chosen: as the welcome's covers. */
+@Composable
+private fun PreviewTile(name: String, on: Boolean, modifier: Modifier, ratio: Float, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    Column(
+        modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .border(if (on) 1.5.dp else 0.5.dp, Ink.White.copy(alpha = if (on) 0.9f else 0.25f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .quietClick(onClick)
+            .semantics { selected = on }
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(Ink.Black)) { picture() }
+        Spacer(Modifier.height(8.dp))
+        Txt(name, Type.Label, upper = true, color = if (on) Ink.White else Ink.Grey, maxLines = 1)
+    }
+}
+
+/** Verse: a page of the song, the line being sung bright and bold. */
+@Composable
+private fun VerseSample() {
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.Center) {
+        val page = Type.Title.copy(fontSize = 12.sp, lineHeight = 15.sp)
+        Txt("Bajo la luna", page, color = Ink.Grey)
+        Txt("te canto", page.copy(fontSize = 16.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.W800), color = Ink.White)
+        Txt("despacio", page, color = Ink.Grey)
+        Txt("hasta el mar", page, color = Ink.Grey.copy(alpha = 0.5f))
+    }
+}
+
+/** Constellations: each word a star, joined by a hairline, its word small beside it. */
+@Composable
+private fun StarsSample() {
+    val stars = listOf(Offset(0.2f, 0.3f) to "te", Offset(0.55f, 0.2f) to "canto", Offset(0.75f, 0.55f) to "bajo", Offset(0.35f, 0.72f) to "la luna")
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val at = stars.map { Offset(it.first.x * size.width, it.first.y * size.height) }
+            at.zipWithNext().forEach { (a, b) -> drawLine(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), a, b, strokeWidth = 1f) }
+            at.forEachIndexed { i, p ->
+                val lit = i == 1
+                drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = if (lit) 0.22f else 0.1f), radius = if (lit) 9.dp.toPx() else 5.dp.toPx(), center = p)
+                drawCircle(androidx.compose.ui.graphics.Color.White, radius = if (lit) 2.6.dp.toPx() else 1.6.dp.toPx(), center = p)
+            }
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            stars.forEachIndexed { i, (p, word) ->
+                Txt(
+                    word,
+                    Type.Title.copy(fontSize = if (i == 1) 12.sp else 9.sp, lineHeight = 12.sp),
+                    color = if (i == 1) Ink.White else Ink.Grey,
+                    modifier = Modifier.offset(maxWidth * p.x + 6.dp, maxHeight * p.y + 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Line: the song written by hand, in one stroke. */
+@Composable
+private fun LineSample() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            // The pen's trail running on from the words.
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 0.08f, size.height * 0.68f)
+                cubicTo(size.width * 0.35f, size.height * 0.6f, size.width * 0.6f, size.height * 0.78f, size.width * 0.92f, size.height * 0.64f)
+            }
+            drawPath(path, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.4f), style = Stroke(width = 1.2f))
+        }
+        Txt("te canto", Type.Headline.copy(fontSize = 26.sp, lineHeight = 30.sp), color = Ink.White, maxLines = 1)
     }
 }
 
