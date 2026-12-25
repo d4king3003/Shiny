@@ -45,6 +45,8 @@ Shiny está hecho sobre [AETHER](https://github.com/GHOSTxASR/AETHER) de GHOSTxA
 
 Necesita Android 10 o superior. Cuando sale una versión nueva, Shiny avisa dentro de la app y la instala encima, sin perder tu biblioteca.
 
+**En la computadora** (Windows 10 o superior), descarga de la misma página `Shiny-PC-…-setup.exe` para instalarlo, o `Shiny-PC-…-portable.exe` para abrirlo sin instalar. Como el archivo no está firmado, Windows puede mostrar «Windows protegió su PC»: pulsa **Más información** y luego **Ejecutar de todas formas**.
+
 ## Qué tiene
 
 - **Sin cuenta y sin registro.** No te pide correo ni contraseña: abres la app y escuchas.
@@ -89,7 +91,7 @@ Se abre con **Modo escritorio**, abajo a la izquierda, y llena toda la pantalla:
 
 ### Mostrar en Discord lo que escuchas
 
-Shiny para Windows puede poner en tu perfil de Discord la canción que suena, con su portada y el tiempo. Habla solo con la aplicación de Discord abierta en la misma computadora: no inicia sesión con tu cuenta ni publica nada.
+Shiny para Windows puede poner en tu perfil de Discord la canción que suena, con su portada y el tiempo. Para esto habla solo con la aplicación de Discord abierta en la misma computadora: no inicia sesión con tu cuenta ni publica nada.
 
 <div align="center">
 <img src="docs/images/readme/discord.png" alt="Ajustes de Shiny para Windows con Discord conectado, y la canción en el perfil de Discord" width="100%" />
@@ -119,6 +121,12 @@ Sin anuncios, sin rastreo y sin cuentas propias: tus me gusta, playlists, histor
 | Video de la canción | Las páginas públicas de Apple | Título y artista de la canción |
 | Actualizaciones | La lista de versiones de Shiny en GitHub | Nada: solo lee el número de la versión más nueva |
 
+En la computadora pasa lo mismo, con estas diferencias:
+
+- **El vínculo con el teléfono** va directo por tu red de casa, cifrado con una llave que solo viaja en el código QR.
+- **«Mostrar lo que escuchas»** le pasa la canción a la aplicación de Discord abierta en tu computadora; Discord la muestra en tu perfil.
+- **El panel de voz** pide permiso a Discord con tu propia aplicación del portal. El Client Secret y el permiso se guardan cifrados en tu computadora.
+
 ## Compilar
 
 Necesitas JDK 17 o superior y el SDK de Android con API 37, con `local.properties` apuntando al SDK.
@@ -128,7 +136,9 @@ Necesitas JDK 17 o superior y el SDK de Android con API 37, con `local.propertie
 ./gradlew :app:assembleRelease    # APK final
 ```
 
-La versión final se firma con la llave que diga `keystore.properties`, que nunca se sube a git. Cómo publicar una versión está en [`docs/releasing.md`](docs/releasing.md).
+La versión para Windows está en [`pc/`](pc), hecha con Tauri: necesitas Rust y Node.js, y dentro de esa carpeta corres `npm install` y `npx tauri build`. Su instalador está en `pc/installer` y lleva adentro el `Shiny.exe` que indique la variable `SHINY_PAYLOAD`.
+
+La versión final del teléfono se firma con la llave que diga `keystore.properties`, que nunca se sube a git. Cómo publicar una versión está en [`docs/releasing.md`](docs/releasing.md).
 
 ## Créditos
 
