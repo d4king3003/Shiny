@@ -1,20 +1,38 @@
-<h1 align="center">Shiny</h1>
+<div align="center">
 
-<p align="center">Un reproductor de música para Android: YouTube Music y tus propios archivos, en negro y vidrio.</p>
+<br/>
+
+<img src="docs/images/readme/banner.png" alt="Shiny en el teléfono: la letra sincronizada, el reproductor y el inicio" width="100%" />
+
+<br/>
+<br/>
+
+# Shiny
+
+### Tu música en negro y vidrio. Sin cuenta, sin anuncios.
+
+<br/>
+
+[![Última versión](https://img.shields.io/github/v/release/d4king3003/Shiny?style=for-the-badge&labelColor=000000&color=ffffff&label=versi%C3%B3n)](https://github.com/d4king3003/Shiny/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/d4king3003/Shiny/total?style=for-the-badge&labelColor=000000&color=ffffff&label=descargas)](https://github.com/d4king3003/Shiny/releases)
+[![Licencia: GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-ffffff?style=for-the-badge&labelColor=000000)](LICENSE)
+![Android 10 o superior](https://img.shields.io/badge/Android-10%2B-ffffff?style=for-the-badge&labelColor=000000)
+![Windows](https://img.shields.io/badge/Windows-10%2B-ffffff?style=for-the-badge&labelColor=000000)
+
+<br/>
+
+[**Descargar**](#descargar) · [**Qué tiene**](#qué-tiene) · [**Computadora**](#en-la-computadora) · [**Privacidad**](#privacidad) · [**Créditos**](#créditos)
+
+</div>
+
+---
 
 <p align="center">
-  <a href="https://github.com/d4king3003/Shiny/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/d4king3003/Shiny?style=for-the-badge&labelColor=000000&color=ffffff" /></a>
-  <a href="LICENSE"><img alt="Licencia: GPL-3.0" src="https://img.shields.io/badge/Licencia-GPL--3.0-ffffff?style=for-the-badge&labelColor=000000" /></a>
-  <img alt="Android 10 o superior" src="https://img.shields.io/badge/Android-10%2B-ffffff?style=for-the-badge&labelColor=000000" />
-</p>
-
-<p align="center">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_0.webp" width="16%" alt="Reproductor Dial">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_1.webp" width="16%" alt="Reproductor Cartel">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_2.webp" width="16%" alt="Reproductor Vinilo">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_3.webp" width="16%" alt="Reproductor Clásico">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_4.webp" width="16%" alt="Reproductor Carrusel">
-  <img src="app/src/main/res/drawable-nodpi/setup_player_5.webp" width="16%" alt="Reproductor A tu medida">
+  <img src="docs/images/readme/home.png" width="30%" alt="Inicio, con las recomendaciones sobre el retrato del artista">
+  &nbsp;
+  <img src="docs/images/readme/player.png" width="30%" alt="El reproductor Cartel con la portada grande">
+  &nbsp;
+  <img src="docs/images/readme/lyrics.png" width="30%" alt="La letra sincronizada, palabra por palabra">
 </p>
 
 Shiny está hecho sobre [AETHER](https://github.com/GHOSTxASR/AETHER) de GHOSTxASR, con cambios y pantallas propias.
@@ -29,13 +47,30 @@ Necesita Android 10 o superior. Cuando sale una versión nueva, Shiny avisa dent
 
 ## Qué tiene
 
+- **Sin cuenta y sin registro.** No te pide correo ni contraseña: abres la app y escuchas.
 - **Un menú de inicio a tu manera.** Eliges tus artistas, que salen en Inicio hasta que los que más escuchas toman su lugar; tu reproductor, viéndolos tal como son; si lo quieres a color o en blanco y negro; las letras y lo básico.
 - **Seis reproductores.** Dial, Cartel, Vinilo, Clásico, Carrusel y uno a tu medida que armas tú, además de mods del reproductor en el formato de Mochy Music.
-- **Toda la música de YouTube Music**, como invitado o con tu cuenta (Shiny solo la lee: no da me gusta ni cambia tus playlists), y tus propios archivos FLAC, ALAC y WAV.
+- **Toda la música de YouTube Music** y tus propios archivos FLAC, ALAC y WAV.
 - **Letras sincronizadas** de varias bibliotecas abiertas, en tres estilos: Verso, Constelaciones y Línea.
 - **Automix DJ y fundido cruzado** entre canciones, ecualizador con correcciones para tus audífonos y volumen extra.
 - **Tu perfil**: lo más escuchado, tus horas, tu racha y cómo escuchas, calculado en el teléfono.
 - **Descargas** para escuchar sin conexión.
+
+## En la computadora
+
+<div align="center">
+<img src="docs/images/readme/pc.png" alt="Shiny para Windows en modo escritorio, junto al teléfono" width="100%" />
+</div>
+
+Shiny también está para Windows, con su propio **modo escritorio**: la hora en grande, lo que sigue, la portada y la letra sobre el video de la canción, con una luz en los bordes que sigue el ritmo.
+
+- **Se vincula con tu teléfono** con un código QR: llegan tus me gusta, tus listas y tu historial, para que el Perfil y las recomendaciones cuenten lo que escuchas en los dos.
+- **Instalador o portátil.** `Shiny-PC-…-setup.exe` instala con accesos directos; `Shiny-PC-…-portable.exe` se abre sin instalar y guarda todo en una carpeta a su lado.
+
+<p align="center">
+  <img src="docs/images/readme/pc-home.png" width="49%" alt="Shiny para Windows: la página Escuchar">
+  <img src="docs/images/readme/pc-desk.png" width="49%" alt="El modo escritorio con la letra sobre el video">
+</p>
 
 ## Privacidad
 
@@ -62,8 +97,8 @@ La versión final se firma con la llave que diga `keystore.properties`, que nunc
 ## Créditos
 
 - **[AETHER](https://github.com/GHOSTxASR/AETHER)** de GHOSTxASR (GPL-3.0): la base de Shiny.
-- **[BitChord](https://github.com/kushagrasinghx/BitChord)** de kushagrasinghx (GPL-3.0): el vidrio, las filas de canciones, la página de artista y la búsqueda de fotos.
-- **PODIUM** (GPL-3.0): las letras en una línea, las carpetas de música y el ecualizador.
+- **[BitChord](https://github.com/TeamBitChord/BitChord)** de kushagrasinghx (GPL-3.0): el vidrio, las filas de canciones, la página de artista y la búsqueda de fotos.
+- **[PODIUM](https://github.com/aimok04/podium)** de aimok04 (GPL-3.0): las letras en una línea, las carpetas de música y el ecualizador.
 - **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** (GPL-3.0): el formato de los mods del reproductor.
 - Media3, Coil, Backdrop de Kyant, [AutoEq](https://github.com/jaakkopasanen/AutoEq), Phosphor Icons, y las fuentes Pinyon Script, EB Garamond, Cormorant Garamond, Montserrat, JetBrains Mono y Tinos (SIL OFL 1.1).
 - Video y fotos de [Pexels](https://www.pexels.com) (Licencia de Pexels).
