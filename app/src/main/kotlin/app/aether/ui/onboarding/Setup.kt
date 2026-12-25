@@ -285,9 +285,17 @@ private val PlayerLines = listOf(
 
 @Composable
 private fun PlayerStep(selected: Int, onSelect: (Int) -> Unit) {
+    Heading("Tu reproductor", "Desliza para verlos y quédate con el que más te guste.")
+    PlayerPicker(selected, onSelect)
+    Spacer(Modifier.height(8.dp))
+    Txt("Puedes cambiarlo cuando quieras en Ajustes.", Type.Meta.copy(fontSize = 12.sp), color = Ink.Dim, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+}
+
+/** The players as pictures, one a phone's shape each, swiped through; the one in the middle is the one picked. Ajustes uses it too. */
+@Composable
+internal fun PlayerPicker(selected: Int, onSelect: (Int) -> Unit) {
     val pager = rememberPagerState(initialPage = selected) { PlayerNames.size }
     LaunchedEffect(pager.currentPage) { onSelect(pager.currentPage) }
-    Heading("Tu reproductor", "Desliza para verlos y quédate con el que más te guste.")
     // Real pictures of each player (with a made-up song of the app's own), a phone's shape each.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val pageWidth = 210.dp
@@ -320,8 +328,6 @@ private fun PlayerStep(selected: Int, onSelect: (Int) -> Unit) {
     Txt(PlayerNames[pager.currentPage], Type.Title, color = Ink.White, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(4.dp))
     Txt(PlayerLines[pager.currentPage], Type.Meta, color = Ink.Grey, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(8.dp))
-    Txt("Puedes cambiarlo cuando quieras en Ajustes.", Type.Meta.copy(fontSize = 12.sp), color = Ink.Dim, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }
 
 // ---- 3. How it looks ----
@@ -349,7 +355,7 @@ private fun LookStep() {
 }
 
 @Composable
-private fun LookTile(name: String, on: Boolean, modifier: Modifier, picture: Int, onClick: () -> Unit) {
+internal fun LookTile(name: String, on: Boolean, modifier: Modifier, picture: Int, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))

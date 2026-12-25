@@ -52,6 +52,7 @@ import app.aether.core.designsystem.component.Glyph
 import app.aether.core.designsystem.component.LightCross
 import app.aether.core.designsystem.component.Txt
 import app.aether.core.designsystem.component.quietClick
+import androidx.compose.ui.graphics.graphicsLayer
 import app.aether.core.designsystem.theme.Ink
 import app.aether.core.designsystem.theme.Space
 import app.aether.core.designsystem.theme.Type
@@ -127,14 +128,18 @@ fun SettingsScreen() {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = Space.edge + 12.dp).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt("Ajustes", Type.Monument, align = TextAlign.Center)
-                Spacer(Modifier.height(14.dp))
-                Txt("Cómo suena Shiny, cómo se mueve y qué guarda.", Type.Aside, color = Ink.Grey, align = TextAlign.Center)
             }
         }
         // First of all: how the whole app looks.
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = Space.edge).padding(top = 28.dp)) {
-                Toggle("Color", "Portadas, fotos y videos a color, y cada playlist, álbum y artista teñidos con su color. Apagado, todo en blanco y negro.", inColour) { settings.setInColour(!inColour) }
+                // The same two little covers as the welcome: the one chosen is outlined.
+                Txt("Cómo se ve", Type.TitleSmall)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                    app.aether.ui.onboarding.LookTile("Blanco y negro", !inColour, Modifier.width(170.dp), app.aether.R.drawable.setup_look_mono) { settings.setInColour(false) }
+                    app.aether.ui.onboarding.LookTile("A color", inColour, Modifier.width(170.dp), app.aether.R.drawable.setup_look_colour) { settings.setInColour(true) }
+                }
             }
         }
         item {
@@ -143,11 +148,11 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     app.aether.core.designsystem.component.Icon(Glyph.Check, size = 18.dp)
                     Spacer(Modifier.width(14.dp))
-                    Words("Shiny no tiene cuentas", "Usas Shiny sin registrarte: no te pide correo, nombre ni contraseña. Tu historial, tus listas y tus ajustes se guardan aquí, en este teléfono.", Modifier.weight(1f))
+                    Words("Shiny no tiene cuentas", "Sin correo ni contraseña. Todo se guarda en este teléfono.", Modifier.weight(1f))
                 }
                 Rule()
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Words("Borrar mis datos", "Tu historial, tus listas, tus descargas y tus ajustes de este teléfono. Shiny vuelve a empezar desde la bienvenida.", Modifier.weight(1f))
+                    Words("Borrar mis datos", "Historial, listas, descargas y ajustes.", Modifier.weight(1f))
                     Spacer(Modifier.width(18.dp))
                     GlassPill("Borrar", small = true, onClick = { erasing = true })
                 }
@@ -158,7 +163,7 @@ fun SettingsScreen() {
             Section("II", "Fuentes") {
                 Words(
                     "Tus propias fuentes",
-                    "Añade una fuente por su dirección: tu propio servidor, o una biblioteca que use el protocolo de addons de BitChord y LastWave. Para una canción de YouTube Music, primero se pide a tus fuentes una copia exacta (la misma grabación, la misma duración); la primera que la tenga la reproduce, sin pérdida si lo es, y YouTube Music reproduce lo que no tengan. Shiny solo reproduce medios abiertos y no incluye ninguna fuente.",
+                    "Tu servidor o una biblioteca de addons (BitChord, LastWave). Si tiene la canción exacta, suena desde ahí.",
                     Modifier.padding(vertical = 18.dp),
                 )
                 val output by container.losslessOutput.state.collectAsStateWithLifecycle()
@@ -184,8 +189,8 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(
                         "Carpetas de música",
-                        phoneFolders?.let { f -> songsIncluded(f, phoneChoice).let { n -> "${songCount(n)} de las carpetas que elegiste. Las notas de voz y el audio de otras apps quedan fuera salvo que los añadas." } }
-                            ?: "Elige qué carpetas del teléfono lee Shiny. Aparecen en Inicio, bajo En este teléfono.",
+                        phoneFolders?.let { f -> songsIncluded(f, phoneChoice).let { n -> "${songCount(n)} de las carpetas que elegiste." } }
+                            ?: "Qué carpetas del teléfono lee Shiny.",
                         Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(18.dp))
@@ -195,8 +200,8 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(
                         "Archivos de letras",
-                        if (lyricsFolders.isEmpty()) "La letra de una canción se lee de su propio archivo. Para leer archivos .lrc junto a tus canciones (Song.lrc para Song.flac), deja que Shiny lea la carpeta donde están."
-                        else "Los archivos .lrc de ${lyricsFolders.joinToString { folderName(it) }}, para las canciones que están junto a ellos, y la letra dentro del archivo de cada canción.",
+                        if (lyricsFolders.isEmpty()) "Archivos .lrc junto a tus canciones."
+                        else "Archivos .lrc de ${lyricsFolders.joinToString { folderName(it) }}.",
                         Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(18.dp))
@@ -217,16 +222,16 @@ fun SettingsScreen() {
         }
         item {
             Section("IV", "Sonido") {
-                Toggle("Ahorro de datos", "Audio de menor bitrate para redes con datos limitados. Desactivado, suena lo mejor que tenga la fuente.", efficient) { settings.setEfficient(!efficient) }
+                Toggle("Ahorro de datos", "Gasta menos datos, con menos calidad.", efficient) { settings.setEfficient(!efficient) }
                 val djAutomix by settings.djAutomix.collectAsStateWithLifecycle()
                 Toggle(
                     "Automix DJ",
-                    "Cada cambio de canción se mezcla como un DJ: mide el tempo y el volumen de las dos, sale donde empieza el final de una y entra en el compás justo de la otra, con un fundido de potencia constante y quitando los graves de la que se va. Desactivado, vuelve el fundido cruzado de siempre.",
+                    "Mezcla cada cambio de canción como un DJ.",
                     djAutomix,
                 ) { settings.setDjAutomix(!djAutomix) }
                 if (!djAutomix) Choice(
                     title = "Fundido cruzado",
-                    detail = "El final de una canción y el inicio de la siguiente suenan juntos durante estos segundos, una bajando mientras la otra sube. Nunca entre canciones de un álbum que van enlazadas, ni mientras un DAC reproduce en bit-perfect.",
+                    detail = "Segundos en que suenan juntas dos canciones.",
                     options = CrossfadeRules.Choices.map { if (it == 0) "No" else "$it" },
                     selected = CrossfadeRules.Choices.indexOf(crossfade).coerceAtLeast(0),
                     onSelect = { settings.setCrossfade(CrossfadeRules.Choices[it]) },
@@ -236,14 +241,14 @@ fun SettingsScreen() {
                 val steps = listOf(0, 3, 6, 9)
                 Choice(
                     title = "Volumen extra",
-                    detail = "Más fuerte que el máximo del teléfono, sin que se distorsione: un limitador cuida los picos.",
+                    detail = "Más fuerte que el máximo, sin distorsión.",
                     options = steps.map { if (it == 0) "No" else "+$it dB" },
                     selected = steps.indexOf(boost.volumeDb).coerceAtLeast(0),
                     onSelect = { settings.setSoundBoost(boost.copy(volumeDb = steps[it])) },
                 )
                 Choice(
                     title = "Graves",
-                    detail = "Más bajo en toda la música.",
+                    detail = null,
                     options = steps.map { if (it == 0) "No" else "+$it dB" },
                     selected = steps.indexOf(boost.bassDb).coerceAtLeast(0),
                     onSelect = { settings.setSoundBoost(boost.copy(bassDb = steps[it])) },
@@ -251,7 +256,7 @@ fun SettingsScreen() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(
                         "Ecualizador",
-                        eqShaping?.let { listOfNotNull(it.group, it.name).joinToString(" ") } ?: "Desactivado. Preajustes, correcciones medidas para tus audífonos o un perfil propio.",
+                        eqShaping?.let { listOfNotNull(it.group, it.name).joinToString(" ") } ?: "Desactivado.",
                         Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(18.dp))
@@ -262,12 +267,12 @@ fun SettingsScreen() {
         }
         item {
             Section("V", "Sensación") {
-                Toggle("Vibración", "Un toque ligero que se siente en las acciones importantes.", haptics) { settings.setHaptics(!haptics) }
-                Toggle("Reducir movimiento", "Sin estiramientos, ondas ni deslizamientos. También sigue el ajuste de tu teléfono.", reduce) { settings.setReduceMotion(!reduce) }
-                Toggle("Pantalla completa", "Se ocultan las barras de Android, el reloj de arriba y los botones de abajo, para que la página ocupe toda la pantalla. Deslizar desde el borde las muestra un momento.", fullScreen) { settings.setFullScreen(!fullScreen) }
+                Toggle("Vibración", null, haptics) { settings.setHaptics(!haptics) }
+                Toggle("Reducir movimiento", "Sin ondas ni deslizamientos.", reduce) { settings.setReduceMotion(!reduce) }
+                Toggle("Pantalla completa", "Oculta las barras de Android.", fullScreen) { settings.setFullScreen(!fullScreen) }
                 Choice(
                     title = "Cristal",
-                    detail = "Simple es el cristal de PODIUM: esmerilado, iluminado en el borde, con las orillas de la pantalla fundiéndose a negro. Líquido curva la luz en cada borde y esmerila las orillas en vivo; le exige mucho más al teléfono.",
+                    detail = "Líquido le exige más al teléfono.",
                     options = listOf("Simple", "Líquido"),
                     selected = if (simpleGlass) 0 else 1,
                     onSelect = { settings.setSimpleGlass(it == 0) },
@@ -278,19 +283,27 @@ fun SettingsScreen() {
             Section("VI", "Reproduciendo") {
                 Toggle(
                     "Letras sincronizadas",
-                    "Letras al compás de la canción, palabra por palabra donde una biblioteca las tenga, de las bibliotecas de letras de abajo. Se consultan a la vez y se conserva la mejor respuesta; la consulta envía el título, artista, álbum y duración de la canción, nada más. Desactivado, se muestra la letra del propio servicio de música.",
+                    "Al compás de la canción, palabra por palabra.",
                     timedLyrics,
                 ) { settings.setTimedLyrics(!timedLyrics) }
                 if (timedLyrics) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-                        Txt("Bibliotecas", Type.Label, color = Ink.Grey, upper = true)
-                        Spacer(Modifier.height(4.dp))
-                        container.lyricsLibraries.forEach { library ->
+                    // One line that opens into the list: touch a library to use it or not.
+                    var open by remember { mutableStateOf(false) }
+                    val libraries = container.lyricsLibraries
+                    val using = libraries.count { it.id !in sourcesOff }
+                    Row(Modifier.fillMaxWidth().quietClick { open = !open }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Words("Bibliotecas de letras", "$using de ${libraries.size} en uso", Modifier.weight(1f))
+                        app.aether.core.designsystem.component.Icon(Glyph.Down, size = 18.dp, modifier = Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+                    }
+                    if (open) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                        libraries.forEach { library ->
                             val on = library.id !in sourcesOff
-                            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Words(library.attribution.name, LibraryNotes[library.id], Modifier.weight(1f))
-                                Spacer(Modifier.width(16.dp))
-                                GlassSegments(listOf("No", "Sí"), if (on) 1 else 0, { if ((it == 1) != on) settings.setLyricsSource(library.id, !on) })
+                            Row(
+                                Modifier.fillMaxWidth().quietClick { settings.setLyricsSource(library.id, !on) }.padding(vertical = 12.dp, horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Txt(library.attribution.name, Type.Body, color = if (on) Ink.White else Ink.Grey, modifier = Modifier.weight(1f))
+                                if (on) app.aether.core.designsystem.component.Icon(Glyph.Check, size = 16.dp)
                             }
                         }
                     }
@@ -298,32 +311,40 @@ fun SettingsScreen() {
                 }
                 Choice(
                     title = "Cómo se dibujan las letras",
-                    detail = "Verso presenta la canción como una página que se canta, con cada palabra iluminándose al cantarse; toca una línea para ir a ella. Constelaciones pone cada palabra como una estrella en un cielo nocturno. Línea escribe la canción a mano, en un solo trazo continuo.",
+                    detail = null,
                     options = listOf("Verso", "Constelaciones", "Línea"),
                     selected = when (lyricsStyle) { 2 -> 0; 1 -> 2; else -> 1 },
                     onSelect = { settings.setLyricsStyle(when (it) { 0 -> 2; 2 -> 1; else -> 0 }) },
                 )
                 Toggle(
                     "Letras en alfabeto latino",
-                    "Las letras en otra escritura se muestran también en alfabeto latino: coreano como se pronuncia, chino en pinyin, japonés donde está en kana, y las demás. Se calcula en el teléfono; no se envía nada. El botón Latino en las letras lo activa y desactiva.",
+                    "Coreano, chino, japonés y más, en letras latinas.",
                     romanise,
                 ) { settings.setRomanise(!romanise) }
                 Toggle(
                     "Video de la canción",
-                    "La portada de una canción da paso a su cortometraje, en color, en los álbumes para los que Apple Music tiene uno, cuando ha cargado en su mejor calidad; un video musical se reproduce tal cual, al compás de la música. El botón de video en Reproduciendo también lo cambia. No se carga con conexión lenta ni con el ahorro de datos. La consulta a Apple envía el título y el artista de la canción; nada más. El cortometraje de una canción necesita Imágenes de artistas y álbumes.",
+                    "Un video corto en lugar de la portada, cuando lo hay.",
                     songVideo,
                 ) { settings.setSongVideo(!songVideo) }
-                Choice(
-                    title = "Diseño del reproductor",
-                    detail = "Cómo se ve Reproduciendo. El dial es el de siempre; el cartel pone la portada difuminada de fondo, el nombre de la canción grande y los controles pequeños abajo; el vinilo hace girar un disco con la portada de etiqueta y un brazo que avanza con la canción; el clásico es una portada cuadrada grande con el nombre debajo; el carrusel muestra la cola como una fila de portadas que se desliza para cambiar de canción; a tu medida lo armas tú: en Reproduciendo, el lápiz abre su editor para elegir el fondo, la portada, los botones, la barra y el texto, y subir o bajar los controles.",
-                    options = listOf("Dial", "Cartel", "Vinilo", "Clásico", "Carrusel", "A tu medida"),
-                    selected = playerDesign.coerceIn(0, 5),
-                    onSelect = { settings.setPlayerDesign(it) },
-                )
+                // As in the welcome: swipe through the players, then one key keeps the one in the middle.
+                var picking by remember(playerDesign) { mutableStateOf(playerDesign.coerceIn(0, 5)) }
+                Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+                    Txt("Diseño del reproductor", Type.TitleSmall)
+                    Spacer(Modifier.height(16.dp))
+                    app.aether.ui.onboarding.PlayerPicker(picking) { picking = it }
+                    Spacer(Modifier.height(16.dp))
+                    app.aether.core.designsystem.component.GlassButton(
+                        if (picking == playerDesign) "Seleccionado" else "Seleccionar",
+                        onClick = { settings.setPlayerDesign(picking) },
+                        modifier = Modifier.fillMaxWidth(),
+                        lit = picking != playerDesign,
+                    )
+                }
+                Rule()
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(
                         "Mods del reproductor",
-                        "Pantallas de Reproduciendo hechas por la comunidad, en el formato de Mochy Music. Añádelas desde un archivo o un enlace y elige cuál usar.",
+                        "Pantallas de la comunidad, en el formato de Mochy Music.",
                         Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(18.dp))
@@ -331,7 +352,7 @@ fun SettingsScreen() {
                 }
                 Choice(
                     title = "La portada",
-                    detail = "Cómo se muestra la portada en Reproduciendo. Una canción con video musical lo reproduce en lugar de la portada cuando pulsas allí el botón de video.",
+                    detail = null,
                     options = listOf("Original", "Mono", "Semitono", "ASCII", "Tramado"),
                     selected = artwork.mod(ArtTreatment.Cycle.size),
                     onSelect = { settings.setArtwork(it) },
@@ -342,15 +363,15 @@ fun SettingsScreen() {
             Section("VII", "Artistas y álbumes") {
                 Toggle(
                     "Imágenes de artistas y álbumes",
-                    "Un retrato, la tipografía propia del artista y un cortometraje en la cabecera de su página, y la portada animada de un álbum en la suya, tomados de las páginas públicas de Apple Music, para quienes los tengan. También consulta qué tipo de música hacen tus artistas más escuchados, para tu Perfil. La consulta envía el nombre del artista y el título del álbum; nada más. Desactivado, o con el ahorro de datos para los cortometrajes, la página usa lo que da la fuente.",
+                    "Retratos y videos de Apple Music en sus páginas.",
                     artistArt,
                 ) { settings.setArtistArt(!artistArt) }
             }
         }
         item {
             Section("VIII", "Tus datos") {
-                Erase("Historial de escucha", "Todo lo que has escuchado, borrado de este teléfono.") { scope.launch { container.library.clearHistory() } }
-                Erase("Búsquedas recientes", "Lo que has buscado en Descubrir.") { scope.launch { container.library.clearSearches() } }
+                Erase("Historial de escucha", null) { scope.launch { container.library.clearHistory() } }
+                Erase("Búsquedas recientes", null) { scope.launch { container.library.clearSearches() } }
             }
         }
         item { ComputerSection() }
@@ -359,14 +380,14 @@ fun SettingsScreen() {
                 if (container.updates.looksByItself) {
                     Toggle(
                         "Buscar actualizaciones",
-                        "Cuando Shiny se abre, pregunta a GitHub, como mucho cada pocas horas, si hay una versión más nueva, y te la ofrece. No se envía nada sobre ti con la consulta. La actualización se comprueba contra la versión publicada y debe estar firmada como tu Shiny antes de pedirle a Android que la instale.",
+                        "Te avisa cuando hay una versión nueva.",
                         updatesAutomatic,
                     ) { container.updates.setAutomatic(!updatesAutomatic) }
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(
                         "Shiny ${container.updates.version}",
-                        if (container.updates.looksByItself) "La versión en este teléfono." else "Una versión de prueba: solo busca actualizaciones cuando se le pide, y las versiones se instalan desde GitHub.",
+                        if (container.updates.looksByItself) null else "Versión de prueba.",
                         Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(18.dp))
@@ -377,7 +398,7 @@ fun SettingsScreen() {
         }
         item {
             Section("XI", "Privacidad") {
-                Paragraph("Shiny no tiene analíticas ni cuentas. Tus me gusta, playlists e historial se quedan en este teléfono (y en tu PC, si los vinculas: van por tu Wi-Fi, cifrados, nunca por internet). Las únicas consultas que hace son las que cargan páginas y reproducen música y, si las dejas activadas, las de letras sincronizadas, video de la canción, imágenes de artistas y álbumes, y una versión más nueva de Shiny. La música del teléfono se lee en el teléfono.")
+                Paragraph("Sin analíticas ni rastreo. Shiny solo se conecta para cargar música, letras, imágenes y actualizaciones.")
             }
         }
         item {
@@ -388,7 +409,7 @@ fun SettingsScreen() {
                 var crash by remember { mutableStateOf(app.aether.CrashNote.read(context)) }
                 crash?.let { note ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Words("Shiny se cerró solo", "Lo que falló queda guardado en este teléfono. Compártelo con quien hace Shiny, si quieres; si no, no se envía nada.", Modifier.weight(1f))
+                        Words("Shiny se cerró solo", "No se envía nada si no lo compartes.", Modifier.weight(1f))
                         Spacer(Modifier.width(12.dp))
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlassPill("Compartir", small = true, onClick = {
@@ -586,7 +607,7 @@ private fun Words(title: String, detail: String?, modifier: Modifier = Modifier)
 
 /** On or off: the words, and at the right a switch of the tab bar's glass whose lit drop slides to the choice. */
 @Composable
-private fun Toggle(title: String, detail: String, on: Boolean, onToggle: () -> Unit) {
+private fun Toggle(title: String, detail: String?, on: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -603,7 +624,7 @@ private fun Toggle(title: String, detail: String, on: Boolean, onToggle: () -> U
 
 /** One of a few: the words, then the choices on one bar of glass, the chosen one under the lit drop. */
 @Composable
-private fun Choice(title: String, detail: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+private fun Choice(title: String, detail: String?, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
         Words(title, detail)
         Spacer(Modifier.height(16.dp))
@@ -617,7 +638,7 @@ private fun Choice(title: String, detail: String, options: List<String>, selecte
  * few seconds, and only that second touch clears it.
  */
 @Composable
-private fun Erase(title: String, detail: String, onErase: () -> Unit) {
+private fun Erase(title: String, detail: String?, onErase: () -> Unit) {
     var armed by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     LaunchedEffect(armed) { if (armed) { delay(3500); armed = false } }
@@ -658,10 +679,10 @@ private fun ComputerSection() {
     Section("IX", "Tu computadora") {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             val detail = when {
-                !status.paired -> "Tus playlists, sus transiciones y tus me gusta, iguales aquí y en Shiny del PC. Va por tu Wi-Fi, cifrado: nada pasa por internet. En el PC: Ajustes → Tu teléfono → Vincular, y escanea el código."
+                !status.paired -> "Tus listas y me gusta, iguales en el PC. Va por tu Wi-Fi."
                 status.syncing -> "Sincronizando…"
                 status.trouble != null -> status.trouble!!
-                status.lastSync != null -> "Última sincronización: ${java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.forLanguageTag("es")).format(java.util.Date(status.lastSync!!))}${status.last?.let { " · $it" }.orEmpty()}. Se sincroniza solo mientras Shiny está abierto en los dos, en el mismo Wi-Fi."
+                status.lastSync != null -> "Última sincronización: ${java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.forLanguageTag("es")).format(java.util.Date(status.lastSync!!))}"
                 else -> "Vinculado. Esperando al PC."
             }
             Words(if (status.paired) "Vinculado${status.computer?.let { " con $it" }.orEmpty()}" else "Vincular con el PC", detail, Modifier.weight(1f))
