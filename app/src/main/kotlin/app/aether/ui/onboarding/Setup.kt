@@ -355,7 +355,7 @@ private fun LookStep() {
 }
 
 @Composable
-internal fun LookTile(name: String, on: Boolean, modifier: Modifier, picture: Int, onClick: () -> Unit) {
+internal fun LookTile(name: String, on: Boolean, modifier: Modifier, picture: Int, ratio: Float = 0.8f, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
@@ -368,7 +368,7 @@ internal fun LookTile(name: String, on: Boolean, modifier: Modifier, picture: In
             androidx.compose.ui.res.painterResource(picture),
             contentDescription = name,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.height(8.dp))
         Txt(name, Type.TitleSmall, color = if (on) Ink.White else Ink.Grey, maxLines = 1)
