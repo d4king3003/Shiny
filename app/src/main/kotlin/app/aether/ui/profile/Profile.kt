@@ -109,6 +109,7 @@ fun ProfileScreen() {
     val consent by container.settings.artistArt.collectAsStateWithLifecycle()
     val faces = remember { Faces(container) }
     var naming by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
     val list = rememberPageListState()
     val hidden = LocalRoomsHidden.current
     val name = chosenName ?: account?.name ?: "Tú"
@@ -129,7 +130,7 @@ fun ProfileScreen() {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 0.dp)) {
-            item(key = "head") { Head(name, current, account?.photo ?: Artwork.None, onName = { naming = true }, onExport = {
+            item(key = "head") { Head(name, current, account?.photo ?: Artwork.None, onName = { naming = true }, onScan = { scanning = true }, onExport = {
                 val s = current
                 if (s != null && !s.isEmpty) exportCard(actions, faces, name, s, genres.firstOrNull()?.first)
             }) }
@@ -167,6 +168,8 @@ fun ProfileScreen() {
             }
             item(key = "colophon") { Colophon() }
         }
+        // The computer's QR code, read from here: the phone's plays, lists and likes go to Shiny for PC.
+        if (scanning) app.aether.ui.settings.LinkScanner(onFound = { code -> scanning = false; container.sync.pair(code) }, onClose = { scanning = false })
         if (naming) NameDialog("Tu nombre", chosenName ?: account?.name ?: "", onDone = { naming = false; container.settings.setProfileName(it) }, onDismiss = { naming = false })
     }
 }
@@ -206,8 +209,14 @@ private fun hoursLabel(minutes: Long): String = when {
 }
 
 @Composable
-private fun Head(name: String, stats: ProfileStats?, photo: Artwork, onName: () -> Unit, onExport: () -> Unit) {
-    Column(Modifier.separate().fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 44.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Head(name: String, stats: ProfileStats?, photo: Artwork, onName: () -> Unit, onScan: () -> Unit, onExport: () -> Unit) {
+    Box(Modifier.separate().fillMaxWidth()) {
+    app.aether.core.designsystem.component.GlassIconButton(
+        Glyph.Qr, "Vincular con tu computadora", onClick = onScan,
+        modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(start = 16.dp, top = 6.dp),
+        size = 44.dp, iconSize = 20.dp,
+    )
+    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 44.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (!photo.isEmpty) {
             TreatedArtwork(photo, ArtTreatment.Print, Modifier.size(76.dp).clip(CircleShape), sizeHintPx = 240)
             Spacer(Modifier.height(16.dp))
@@ -227,6 +236,7 @@ private fun Head(name: String, stats: ProfileStats?, photo: Artwork, onName: () 
             Spacer(Modifier.height(22.dp))
             GlassButton("Exportar tarjeta", onClick = onExport)
         }
+    }
     }
 }
 

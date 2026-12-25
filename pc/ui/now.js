@@ -456,4 +456,6 @@
     }
   }
   window.shiny.listeners.push(apply);
+  /** How the words are drawn, chosen from the welcome too: sky, line or verse. */
+  window.shiny.nowStyle = (k) => { if (k) { style = k; localStorage.setItem("shiny.nowStyle", k); } return style; };
 })();

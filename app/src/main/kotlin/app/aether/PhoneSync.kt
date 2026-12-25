@@ -66,7 +66,7 @@ class PhoneSync(private val context: Context, private val scope: CoroutineScope,
     /** Paired with the computer whose QR code this is: what was agreed with any other is forgotten, then a first sync. */
     fun pair(code: LinkCode) {
         keys.put(KeyName, Base64.getEncoder().encodeToString(code.key))
-        prefs.edit().putString("hosts", code.hosts.joinToString(",")).putInt("port", code.port).remove("computer").remove("last").apply()
+        prefs.edit().putString("hosts", code.hosts.joinToString(",")).putInt("port", code.port).remove("computer").remove("last").remove("playsSent").apply()
         file.delete()
         _status.value = Status(paired = true)
         syncNow()
@@ -191,8 +191,9 @@ class PhoneSync(private val context: Context, private val scope: CoroutineScope,
     private suspend fun sendPlays(code: LinkCode) {
         val played = runCatching { container.library.history(20_000).first() }.getOrNull() ?: return
         if (played.isEmpty()) return
-        // The leading number goes up when what's sent changes, so it all goes again once.
-        val mark = "2:${played.size}:${played.first().at}"
+        // The leading number goes up when what's sent changes, so it all goes again once. The computer's key is in
+        // it too: a computer linked anew (or another one) gets every play, not only those after it was linked.
+        val mark = "3:${code.key.contentHashCode()}:${played.size}:${played.first().at}"
         if (prefs.getString("playsSent", null) == mark) return
         val answer = runCatching {
             call(code, buildJsonObject {

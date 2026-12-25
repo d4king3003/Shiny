@@ -55,6 +55,8 @@
     },
     automix: () => automix,
     setAutomix,
+    fade: () => fade,
+    setFade,
   };
   // The player starts with what was chosen last time.
   invoke("set_eq", { on: eq.on, gains: eq.gains }).catch(() => {});

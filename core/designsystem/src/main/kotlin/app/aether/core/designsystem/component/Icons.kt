@@ -25,7 +25,7 @@ import app.aether.core.designsystem.theme.Ink
  * hairline marks, its Fill for play, pause, skip and a liked heart: one family, drawn by one hand);
  * the rooms' own marks on the tab bar (Listen, Discover, Library) and the gear stay AETHER's.
  */
-enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash }
+enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash, Qr }
 
 @Composable
 fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = Ink.White, weight: Float = 1.4f) {
@@ -151,6 +151,16 @@ fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: C
                 rotate(45f, p(12f, 12f)) {
                     drawRoundRect(color, p(9.6f, 2.5f), Size(4.8f * u, 14f * u), androidx.compose.ui.geometry.CornerRadius(1f * u))
                     drawPath(path { moveTo(9.6f * u, 17.5f * u); lineTo(14.4f * u, 17.5f * u); lineTo(12f * u, 21.5f * u); close() }, color)
+                }
+            }
+            Glyph.Qr -> {
+                // Three corner marks and a scatter of dots: a QR code at a glance.
+                for ((x, y) in listOf(3f to 3f, 14f to 3f, 3f to 14f)) {
+                    drawRoundRect(color, p(x + 0.7f, y + 0.7f), Size(5.6f * u, 5.6f * u), androidx.compose.ui.geometry.CornerRadius(1.4f * u), style = stroke)
+                    drawRect(color, p(x + 2.5f, y + 2.5f), Size(2f * u, 2f * u))
+                }
+                for ((x, y) in listOf(14f to 14f, 17.5f to 14f, 14f to 17.5f, 17.5f to 17.5f, 19.5f to 19.5f, 11f to 11f, 11f to 4f, 4f to 11f)) {
+                    drawRect(color, p(x, y), Size(2f * u, 2f * u))
                 }
             }
             Glyph.Trash -> {

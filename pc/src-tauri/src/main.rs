@@ -236,6 +236,7 @@ fn preview_transition(app: State<'_, App>, a: Song, b: Song, from_ms: u64) {
 }
 
 fn shiny_pc_library() -> Result<serde_json::Value, String> {
+    if portable() { return Err("La copia portable no toma nada de esta computadora".into()); }
     let path = std::env::var("APPDATA").map(|d| std::path::PathBuf::from(d).join("Shiny").join("library.json")).map_err(|_| "No se encontró la carpeta de Shiny")?;
     let text = std::fs::read_to_string(&path).map_err(|_| "No se encontró la biblioteca de Shiny para PC".to_string())?;
     serde_json::from_str(&text).map_err(|_| "La biblioteca de Shiny para PC no se pudo leer".to_string())
@@ -372,6 +373,130 @@ fn replace_upcoming(app: State<'_, App>, id: String, songs: Vec<Song>) {
 #[tauri::command]
 async fn lyrics_versions(app: State<'_, App>, song: Song) -> Result<Vec<Vec<lyrics::Line>>, String> {
     app.lyrics.versions(&song.title, &song.artists, song.duration_ms.map(|d| d / 1000)).await
+}
+
+/// The pictures the listener chose for their artists: files in the `faces` folder named as the artist
+/// ("hades66.webp"), as on the phone.
+fn own_face(dir: &std::path::Path, name: &str) -> Option<(std::path::PathBuf, &'static str)> {
+    let name = name.to_lowercase();
+    std::fs::read_dir(dir.join("faces")).ok()?.flatten().map(|e| e.path()).find_map(|p| {
+        let kind = match p.extension()?.to_str()?.to_lowercase().as_str() { "webp" => "image/webp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", _ => return None };
+        (p.file_stem()?.to_str()?.to_lowercase() == name).then(|| (p.clone(), kind))
+    })
+}
+
+#[tauri::command]
+fn own_faces(app: State<'_, App>) -> Vec<String> {
+    let Ok(files) = std::fs::read_dir(app.dir.join("faces")) else { return Vec::new() };
+    files.flatten().filter_map(|e| { let p = e.path(); own_face(&app.dir, p.file_stem()?.to_str()?).map(|_| p.file_stem().unwrap().to_string_lossy().to_lowercase()) }).collect()
+}
+
+/// Whether this is the portable copy: its file is named so ("Shiny-PC-2.4.0-portable.exe").
+fn portable() -> bool {
+    std::env::current_exe().ok().and_then(|e| e.file_name().map(|n| n.to_string_lossy().to_lowercase().contains("portable"))).unwrap_or(false)
+}
+
+const RELEASES: &str = "https://api.github.com/repos/d4king3003/Shiny/releases/latest";
+const DOWNLOADS: &str = "https://github.com/d4king3003/Shiny/releases/";
+
+#[derive(serde::Serialize)]
+struct About { version: &'static str, portable: bool }
+
+#[tauri::command]
+fn about() -> About {
+    About { version: env!("CARGO_PKG_VERSION"), portable: portable() }
+}
+
+/// A newer Shiny on GitHub, with its installer when the release carries one.
+#[derive(serde::Serialize)]
+struct Update { version: String, notes: String, page: String, installer: Option<String>, sha256: Option<String> }
+
+fn numbers(v: &str) -> [u32; 3] {
+    let mut out = [0; 3];
+    for (i, p) in v.trim_start_matches(['v', 'V']).split(['.', '-', '+']).take(3).enumerate() {
+        out[i] = p.parse().unwrap_or(0);
+    }
+    out
+}
+
+#[tauri::command]
+async fn update_check() -> Result<Option<Update>, String> {
+    let r: serde_json::Value = reqwest::Client::new().get(RELEASES)
+        .header("User-Agent", concat!("Shiny-PC/", env!("CARGO_PKG_VERSION")))
+        .header("Accept", "application/vnd.github+json")
+        .send().await.map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?
+        .json().await.map_err(|e| e.to_string())?;
+    let tag = r["tag_name"].as_str().unwrap_or_default();
+    if r["draft"].as_bool() == Some(true) || r["prerelease"].as_bool() == Some(true) || numbers(tag) <= numbers(env!("CARGO_PKG_VERSION")) {
+        return Ok(None);
+    }
+    let asset = r["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.to_lowercase().ends_with("-setup.exe"))));
+    Ok(Some(Update {
+        version: tag.trim_start_matches(['v', 'V']).to_string(),
+        notes: r["body"].as_str().unwrap_or_default().to_string(),
+        page: r["html_url"].as_str().filter(|u| u.starts_with(DOWNLOADS)).unwrap_or(DOWNLOADS).to_string(),
+        installer: asset.and_then(|a| a["browser_download_url"].as_str()).map(str::to_string),
+        sha256: asset.and_then(|a| a["digest"].as_str()).and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase),
+    }))
+}
+
+/// Downloads the installer, checks it is the very file GitHub lists, starts it and closes Shiny so it can be replaced.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, installer: String, sha256: String) -> Result<(), String> {
+    use sha2::Digest;
+    if !installer.starts_with("https://github.com/d4king3003/Shiny/releases/download/") { return Err("Esa descarga no es de Shiny.".into()); }
+    let bytes = reqwest::Client::new().get(&installer).header("User-Agent", concat!("Shiny-PC/", env!("CARGO_PKG_VERSION")))
+        .send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?
+        .bytes().await.map_err(|e| e.to_string())?;
+    let got: String = sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if sha256.len() != 64 || got != sha256.to_lowercase() { return Err("La descarga llegó dañada. Inténtalo otra vez.".into()); }
+    let path = std::env::temp_dir().join("Shiny-setup.exe");
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+    std::process::Command::new(&path).spawn().map_err(|e| format!("No se pudo abrir el instalador: {e}"))?;
+    app.exit(0);
+    Ok(())
+}
+
+/// The release page, in the listener's browser.
+#[tauri::command]
+fn open_downloads(page: String) {
+    let page = if page.starts_with(DOWNLOADS) { page } else { DOWNLOADS.to_string() };
+    let _ = std::process::Command::new("explorer").arg(page).spawn();
+}
+
+/// What a run started for a look asks to show (SHINY_PREVIEW=welcome): the welcome, without keeping anything.
+#[tauri::command]
+fn preview() -> Option<String> {
+    std::env::var("SHINY_PREVIEW").ok().filter(|v| !v.is_empty())
+}
+
+const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// `reg.exe` without a console window flashing.
+fn reg(args: &[&str]) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("reg").args(args).creation_flags(0x0800_0000)
+        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+        .status().map(|s| s.success()).unwrap_or(false)
+}
+
+/// Whether Shiny opens when Windows starts: its line under the user's own Run key.
+#[tauri::command]
+fn autostart() -> bool {
+    reg(&["query", RUN_KEY, "/v", "Shiny"])
+}
+
+#[tauri::command]
+fn set_autostart(on: bool) -> Result<bool, String> {
+    if on {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let line = format!("\"{}\"", exe.display());
+        if !reg(&["add", RUN_KEY, "/v", "Shiny", "/t", "REG_SZ", "/d", &line, "/f"]) { return Err("Windows no dejó guardarlo.".into()); }
+    } else if autostart() && !reg(&["delete", RUN_KEY, "/v", "Shiny", "/f"]) {
+        return Err("Windows no dejó quitarlo.".into());
+    }
+    Ok(autostart())
 }
 
 #[tauri::command]
@@ -540,6 +665,12 @@ async fn media(app: &tauri::AppHandle, request: Request<Vec<u8>>) -> Response<Ve
             None => answer(404, "text/plain", Vec::new()),
         };
     }
+    if let Some(name) = path.strip_prefix("/face/") {
+        return match own_face(&state.dir, &percent_decode(name)).and_then(|(p, kind)| std::fs::read(p).ok().map(|b| (b, kind))) {
+            Some((b, kind)) => answer(200, kind, b),
+            None => answer(404, "text/plain", Vec::new()),
+        };
+    }
     if path == "/local-art" {
         let file = std::path::PathBuf::from(asked("p="));
         if !state.local.allowed(&file) {
@@ -649,6 +780,12 @@ fn percent_decode(s: &str) -> String {
 /// Where everything is kept: a folder of the user's own. Under AppData, Windows gives an app started from
 /// another packaged app a private copy that vanishes with that app. What was there comes along the first time.
 fn data_dir() -> std::path::PathBuf {
+    // The portable copy keeps everything in a folder beside itself, and takes nothing from this computer.
+    if portable() {
+        let dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("Shiny-datos"))).unwrap_or_else(|| std::env::temp_dir().join("Shiny-datos"));
+        let _ = std::fs::create_dir_all(&dir);
+        return dir;
+    }
     let home = std::env::var("USERPROFILE").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
     let dir = home.join(".shiny-tauri");
     let web = dir.join("EBWebView");
@@ -683,7 +820,33 @@ fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()>
     Ok(())
 }
 
+/// `Shiny.exe --uninstall`, as Windows' apps list asks it after Shiny's own installer: the shortcuts that open
+/// this copy, its lines in the registry, and then its folder, once it has closed. The listener's data stays.
+fn uninstall() {
+    use std::os::windows::process::CommandExt;
+    let Ok(exe) = std::env::current_exe() else { return };
+    let Some(dir) = exe.parent().map(|p| p.to_path_buf()) else { return };
+    let quote = |p: &std::path::Path| p.display().to_string().replace('\'', "''");
+    let script = format!(
+        "$w = New-Object -ComObject WScript.Shell; foreach ($p in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {{ $f = Join-Path $p 'Shiny.lnk'; if ((Test-Path $f) -and ($w.CreateShortcut($f).TargetPath -eq '{}')) {{ Remove-Item -LiteralPath $f }} }}",
+        quote(&exe),
+    );
+    let _ = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).creation_flags(0x0800_0000).status();
+    reg(&["delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Shiny", "/f"]);
+    if autostart() { reg(&["delete", RUN_KEY, "/v", "Shiny", "/f"]); }
+    let words: Vec<u16> = "Shiny se desinstaló.\n\nTu historial, tus listas y tus ajustes se quedan en tu carpeta .shiny-tauri, por si vuelves.\0".encode_utf16().collect();
+    let title: Vec<u16> = "Shiny\0".encode_utf16().collect();
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(std::ptr::null_mut(), words.as_ptr(), title.as_ptr(), 0x40) };
+    // Only the folder Shiny's installer makes, and only after this copy has let go of it.
+    let ours = std::env::var("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Programs").join("Shiny")).ok();
+    if ours.as_deref() == Some(dir.as_path()) {
+        let _ = std::process::Command::new("cmd").raw_arg(format!("/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"", dir.display()))
+            .creation_flags(0x0800_0000 | 0x0000_0008).spawn();
+    }
+}
+
 fn main() {
+    if std::env::args().any(|a| a == "--uninstall") { return uninstall(); }
     let dir = data_dir();
     // The web view keeps its storage where this says.
     std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &dir);
@@ -702,7 +865,7 @@ fn main() {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn(async move { responder.respond(media(&app, request).await) });
         })
-        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder])
+        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder, preview, autostart, set_autostart, about, update_check, update_install, open_downloads, own_faces])
         .run(tauri::generate_context!())
         .expect("Shiny no pudo abrir");
 }

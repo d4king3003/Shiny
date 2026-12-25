@@ -114,9 +114,12 @@
 
   const titlesOf = (p) => p.shelves.flatMap((s) => s.items.filter((i) => i.kind !== "artist" && i.kind !== "playlist").map((i) => i.title));
   /** Apple's portrait, lettering and film of the artist whose page is [p]; none when they're turned off or there are none. */
-  const artistArt = (id, p, more = []) => on("shiny.artistArt")
-    ? invoke("artist_art", { id, name: p.title, titles: [...new Set([...titlesOf(p), ...more])] }).catch(() => null)
-    : Promise.resolve(null);
+  const artistArt = async (id, p, more = []) => {
+    const a = on("shiny.artistArt") ? await invoke("artist_art", { id, name: p.title, titles: [...new Set([...titlesOf(p), ...more])] }).catch(() => null) : null;
+    // A picture the listener chose wins, and stays still: no film over it.
+    const mine = faceOf(p.title);
+    return mine ? { ...(a ?? {}), picture: mine, film: null, own: true } : a;
+  };
 
   /** Puts an album's or song's moving cover over its still one, if it has one and they're wanted. */
   async function moving(ask, box, still, songs = []) {
@@ -135,6 +138,16 @@
     film(filmUrl(url, 720), box);
     return true;
   }
+
+  // --- The listener's own pictures of their artists: faces/<name>.webp in Shiny's folder ------------------
+  let faces = new Set();
+  invoke("own_faces").then((names) => { faces = new Set(names); }).catch(() => {});
+  /** The listener's own picture of [name], if they put one in. */
+  function faceOf(name) {
+    const k = (name || "").trim().toLowerCase();
+    return k && faces.has(k) ? `http://media.localhost/face/${encodeURIComponent(k)}` : null;
+  }
+  window.shiny.faceOf = faceOf;
 
   window.ShinyArt = { banner, named, names, plain, artistsOf, artistArt, moving, filmUrl, on };
 })();

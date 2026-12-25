@@ -883,3 +883,96 @@ button.now { border: none; background: none; color: inherit; font: inherit; text
 .folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder button { width: 20px; height: 20px; border: none; border-radius: 50%; background: transparent; color: var(--soft); cursor: pointer; font-size: 13px; line-height: 1; }
 .folder button:hover { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+
+/* The welcome: three steps the first time Shiny opens, over everything but the window's keys. */
+.welcome { position: fixed; inset: 28px 0 0; z-index: 70; display: grid; place-items: start center; overflow: auto; padding: 7vh 32px 32px;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--glow) 12%, #000) 0%, #000 60%); animation: fade 0.35s ease; }
+.welcome.out { opacity: 0; transition: opacity 0.3s ease; }
+.welcome-card { width: min(760px, 100%); min-height: min(560px, calc(100vh - 120px)); display: flex; flex-direction: column; }
+.welcome-brand { font: 44px/1 "Pinyon Script", serif; color: var(--glow); }
+.welcome-body { flex: 1; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.welcome-body.in { animation: welcome-in 0.4s cubic-bezier(.2, .9, .3, 1); }
+@keyframes welcome-in { from { opacity: 0; transform: translateX(14px); } }
+.welcome-title { font: 400 30px/1.15 Georgia, "Times New Roman", serif; letter-spacing: -0.01em; }
+.welcome-search { margin-top: 10px; width: 100%; padding: 11px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.04); color: var(--ink); font: 14px "Segoe UI Variable", "Segoe UI", sans-serif; outline: none; }
+.welcome-search:focus { border-color: var(--glow); }
+.welcome-picked { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; }
+.welcome-picked:empty { display: none; }
+.welcome-chip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--glow);
+  background: color-mix(in srgb, var(--glow) 14%, transparent); color: var(--ink); font: 13px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; }
+.welcome-chip img { width: 26px; height: 26px; flex: none; border-radius: 50%; object-fit: cover; background: #222; }
+.welcome-chip b { color: var(--soft); font-weight: 400; }
+.welcome-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin-top: 6px; }
+.welcome-artist { display: flex; flex-direction: column; align-items: center; gap: 8px; border: none; background: none; color: var(--soft);
+  font: 12.5px/1.25 "Segoe UI Variable", "Segoe UI", sans-serif; text-align: center; cursor: pointer; }
+.welcome-artist img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: #1d1b1a; filter: grayscale(1); transition: filter 0.2s, outline-color 0.2s; outline: 2px solid transparent; outline-offset: 3px; }
+.welcome-artist:hover img { filter: grayscale(0.3); }
+.welcome-artist.on { color: var(--ink); }
+.welcome-artist.on img { filter: none; outline-color: var(--glow); }
+.welcome-box { margin-top: 12px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--glass);
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.welcome-box .aside { margin-top: 4px; }
+.welcome-box.rows { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 20px; }
+.welcome-row, .welcome-box .welcome-colour { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.welcome-row:last-child { border-bottom: none; }
+.welcome-qr { display: flex; align-items: center; gap: 24px; }
+.welcome-qr .qr { width: 168px; height: 168px; border-radius: 12px; background: #fff; padding: 8px; }
+.welcome-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
+.welcome-dashes { display: flex; gap: 6px; }
+.welcome-dashes i { width: 22px; height: 2px; border-radius: 1px; background: rgba(255,255,255,0.18); transition: background 0.3s; }
+.welcome-dashes i.on { background: var(--glow); }
+.welcome-note { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); color: var(--faint); font-size: 12px; }
+
+/* A newer Shiny: a card at the corner, over the bar. */
+.update { position: fixed; right: 22px; bottom: 104px; z-index: 65; width: 340px; padding: 18px 20px; border-radius: 20px;
+  background: rgba(22, 21, 24, 0.96); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+  display: flex; flex-direction: column; gap: 6px; animation: menu-in 0.25s cubic-bezier(.2, .9, .3, 1); }
+.update.out { opacity: 0; transition: opacity 0.25s; }
+.update strong { font: 400 20px Georgia, serif; color: var(--glow); }
+.update .aside { white-space: pre-line; }
+.update .keys-row { margin-top: 8px; flex-wrap: wrap; }
+
+/* Pictures in black and white, in colour, or Shiny PC's mix (html[data-look]), as the phone's "Color". */
+html[data-look="mono"] img, html[data-look="mono"] video { filter: grayscale(1); }
+html[data-look="mono"] .backdrop { filter: blur(80px) grayscale(1) brightness(0.35); }
+html[data-look="mono"] .cover-blur { filter: blur(60px) grayscale(1); }
+html[data-look="mono"] .card.glass::before { filter: blur(22px) grayscale(1) brightness(0.3); }
+html[data-look="colour"] .card.artist img, html[data-look="colour"] .welcome-artist img { filter: none; }
+html[data-look="colour"] .card.artist:hover img { filter: brightness(1.1); }
+html[data-look="colour"] .banner.mono .banner-media { filter: none; }
+.welcome-looks { display: flex; gap: 12px; }
+.welcome-look { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: none; background: none; color: var(--soft); font: 12.5px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; }
+.welcome-look img { width: 116px; height: 80px; border-radius: 12px; object-fit: cover; object-position: 50% 30%; outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.2s; }
+.welcome-look.look-mono img { filter: grayscale(1) contrast(1.1) !important; }
+.welcome-look.look-colour img { filter: none !important; }
+.welcome-look.on { color: var(--ink); }
+.welcome-look.on img { outline-color: var(--glow); }
+
+/* The welcome's door: the sea at night, the name in the middle, two ways in. After the phone's Water. */
+.welcome-door { display: none; }
+.welcome.at-door { padding: 0; place-items: stretch; background: #000; }
+.welcome.at-door .welcome-card { display: none; }
+.welcome.at-door .welcome-door { display: grid; place-items: center; position: relative; overflow: hidden; }
+.welcome-water { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); opacity: 0; transition: opacity 1.4s ease; }
+.welcome-water.on { opacity: 1; }
+.welcome-door-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 70% at 50% 44%, rgba(0,0,0,0.36) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.92) 100%); }
+.welcome-door-mid { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 24px; animation: fade 1.2s ease; }
+.welcome-door-name { font: 128px/1 "Pinyon Script", serif; color: #fff; text-shadow: 0 6px 40px rgba(0,0,0,0.6); }
+.welcome-door-words { color: rgba(255,255,255,0.78); font-size: 15px; margin-bottom: 22px; }
+.welcome-door-ways { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.welcome-door-ways .pill { padding: 12px 22px; font-size: 14px; backdrop-filter: blur(12px); background: rgba(255,255,255,0.08); }
+.welcome-door-ways .pill.lit { background: #fff; color: #111; }
+.welcome-door-note { margin-top: 14px; max-width: 420px; color: rgba(255,255,255,0.5); font-size: 12.5px; }
+
+/* Still on its way, as the phone's Skeleton: blocks lit by one light that sweeps across, every 1.4 s. */
+.sk { display: block; background: linear-gradient(100deg, rgba(255,255,255,0.04) 35%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.04) 65%) 0 0 / 300% 100%;
+  background-attachment: fixed; animation: sk-sweep 1.4s linear infinite; }
+@keyframes sk-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.mast-ghost { position: absolute; right: 7%; top: 9%; width: 34%; height: 78%; border-radius: 34px; opacity: 0; transition: opacity 0.6s ease; }
+.mast.loading .mast-ghost { opacity: 1; }
+.skeleton-shelf { padding: 26px 0 6px; }
+.skeleton-shelf .bar { width: 200px; height: 20px; border-radius: 10px; margin-bottom: 18px; }
+.skeleton-shelf .row { display: flex; gap: 16px; overflow: hidden; }
+.skeleton-shelf .card { flex: none; width: 168px; height: 212px; border-radius: 20px; }

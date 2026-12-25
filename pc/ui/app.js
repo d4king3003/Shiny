@@ -189,6 +189,22 @@ window.shiny = { invoke, clock, row, put, listeners: [], every: 1000, last: null
   colour.apply();
 }
 
+// How pictures are shown, as the phone's "Color": all in black and white, all in colour, or Shiny PC's own
+// mix (covers in colour, artists in black and white). Kept on <html> for the style sheet.
+{
+  const LOOKS = ["mono", "mixed", "colour"];
+  const look = {
+    get: () => {
+      const v = localStorage.getItem("shiny.look");
+      return LOOKS.includes(v) ? v : localStorage.getItem("shiny.mastColour") === "1" ? "colour" : "mixed";
+    },
+    set(v) { if (LOOKS.includes(v)) { localStorage.setItem("shiny.look", v); look.apply(); } },
+    apply() { document.documentElement.dataset.look = look.get(); },
+  };
+  window.shiny.look = look;
+  look.apply();
+}
+
 // The song's place: pressed, or dragged and let go.
 const place = (e) => {
   const box = $("track").getBoundingClientRect(), length = window.shiny.last.duration_ms;

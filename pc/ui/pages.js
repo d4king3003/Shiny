@@ -17,12 +17,13 @@
   const askPhonePlays = () => invoke("phone_plays").then((p) => {
     const changed = (p?.length || 0) !== phonePlays.length;
     phonePlays = p || [];
-    if (changed && route().name === "profile") show();
+    if (changed && ["profile", "home"].includes(route().name)) show(page.scrollTop);
   }).catch(() => {});
   setTimeout(askPhonePlays, 0);
   let lists = read("shiny.lists");
   // The lists made in Shiny for PC come over by themselves the first time.
-  if (!localStorage.getItem("shiny.pcImported")) {
+  // Not before the welcome is through: it says whether they come from the phone instead.
+  if (!localStorage.getItem("shiny.pcImported") && localStorage.getItem("shiny.welcomed")) {
     setTimeout(async () => {
       if (await window.shiny.importPc(true)) {
         lists = read("shiny.lists");
@@ -60,7 +61,7 @@
         window.shiny.transitions.take(theirs.transitions);
         unsent = false;
         heart();
-        if (["library", "list"].includes(route().name)) show(page.scrollTop);
+        if (["library", "list", "home"].includes(route().name)) show(page.scrollTop);
         say(edited ? "Tu teléfono cambió algo a la vez: repite tu último cambio" : "Biblioteca al día con tu teléfono");
       }
       localStorage.setItem("shiny.libRev", String(rev));
@@ -71,7 +72,10 @@
   }
   setTimeout(() => push(false), 0);
   setInterval(async () => {
+    const had = phone?.last_sync;
     try { phone = await invoke("phone_state"); } catch { return; }
+    // The phone has just come (or come back): its plays are asked for at once.
+    if (phone.last_sync && phone.last_sync !== had) askPhonePlays();
     if (!unsent && !pushing && phone.rev > Number(localStorage.getItem("shiny.libRev") || 0)) push(false);
   }, 3000);
   const liked = (id) => likes.some((s) => s.id === id);
@@ -161,6 +165,13 @@
     h.append(el("h1", null, title));
     if (aside) h.append(el("p", "aside", aside));
     return h;
+  }
+  /** A shelf still on its way, as the phone's SkeletonShelf: its blocks lit by one light that sweeps by. */
+  function skeleton() {
+    const s = el("div", "skeleton-shelf"), row = el("div", "row");
+    row.append(...Array.from({ length: 6 }, () => el("i", "sk card")));
+    s.append(el("i", "sk bar"), row);
+    return s;
   }
   function waiting(text = "Cargando…") {
     return el("p", "note wait", text);
@@ -508,7 +519,8 @@
   }
   /** Who else is in a mix: the one thing worth saying under its name. */
   const withWho = (m) => m.note?.startsWith("Con ") ? m.note : "";
-  const all = () => ({ plays, likes, lists });
+  // The phone's plays count too: a computer just linked already knows the listener's taste.
+  const all = () => ({ plays: everyPlay(), likes, lists });
 
   /** Songs not yet heard, on the row that drifts, as on the phone. */
   function picks(songs) {
@@ -524,8 +536,8 @@
   }
 
   async function homePage(still) {
-    const known = plays.length || likes.length || lists.some((l) => l.songs.length);
-    const mast = window.shiny.masthead(page, "Escuchar", null, window.shiny.forYou.faces);
+    const known = everyPlay().length || likes.length || lists.some((l) => l.songs.length) || window.shiny.forYou.chosen().length;
+    const mast = window.shiny.masthead(page, "Escuchar", null, window.shiny.forYou.faces, () => known || !!phone?.last_sync);
     leave = mast.end;
     const mine = el("div"), rest = el("div"), explore = el("div", "explore");
     explore.append(sectionHead("Explorar", null));
@@ -544,7 +556,7 @@
       })));
       const again = window.shiny.forYou.again(all());
       if (again.length) mine.append(lane("Vuelve a escuchar", null, again.map((s, i) => card({ kind: "song", title: s.title, subtitle: s.artists, art: s.art, song: s }, () => play(again, i)))));
-      if (f.yours.length) mine.append(lane("Tus artistas", null, f.yours.map(opened)));
+      if (f.yours.length) mine.append(lane("Tus artistas", null, f.yours.map((a) => opened({ ...a, art: window.shiny.faceOf(a.title) ?? a.art }))));
       if (f.similar.length) mine.append(lane("Artistas que te pueden gustar", null, f.similar.map(opened)));
       if (f.releases.length) mine.append(lane("Nuevo de tus artistas", null, f.releases.map(opened)));
     }
@@ -556,7 +568,7 @@
         mine.append(n);
         return;
       }
-      if (!window.shiny.forYou.get()) mine.append(waiting("Preparando tus mezclas y recomendaciones…"));
+      if (!window.shiny.forYou.get()) mine.append(skeleton(), skeleton());
       try {
         if (await window.shiny.forYou.ensure(all()) && still()) { drawMine(); window.shiny.mark(); }
       } catch {
@@ -869,8 +881,8 @@
     const p = await load(id, still);
     if (!p || !still()) return;
     const b = window.ShinyArt.banner({ title: p.title, detail: p.subtitle, kind: "Artista" });
-    b.show(p.art);
-    window.ShinyArt.artistArt(id, p).then((a) => { if (!still()) return; b.art(a, true); if (!a?.film) b.clip(p); });
+    b.show(window.shiny.faceOf(p.title) ?? p.art);
+    window.ShinyArt.artistArt(id, p).then((a) => { if (!still()) return; b.art(a, true); if (!a?.film && !a?.own) b.clip(p); });
     const top = p.shelves.find((s) => s.list);
     const topSongs = top ? top.items.filter((i) => i.song).map((i) => i.song) : [];
     const keys = el("div", "keys-row under-banner");
@@ -1639,7 +1651,9 @@
     const light = ShinyLight.settings();
     const covers = Number(localStorage.getItem("shiny.covers") ?? 1);
     page.append(
-      group("I", "Color", colourRow()),
+      group("I", "Color", colourRow(),
+        setting("Imágenes", "Portadas, fotos de artistas, videos y fondos. Mixto: portadas a color y artistas en blanco y negro.",
+          ...[["mono", "Blanco y negro"], ["mixed", "Mixto"], ["colour", "A color"]].map(([v, label]) => pill(label, () => { window.shiny.look.set(v); show(page.scrollTop); }, window.shiny.look.get() === v)))),
       group("II", "Reproducción", window.shiny.soundSettings(pill)),
       group("III", "Discord", ...discordRows()),
       group("IV", "Tu teléfono", ...phoneRows()),
@@ -1669,7 +1683,10 @@
         setting("Tus listas", el("p", "aside", `${lists.length} ${lists.length === 1 ? "lista" : "listas"}`), pill("Abrir", () => { libraryTab = "lists"; enter("library"); })),
       ),
       group("VIII", "Acerca de",
-        setting("Shiny Tauri", "La versión de Shiny para PC hecha en Rust, para gastar menos memoria. La música, las búsquedas y las páginas vienen de YouTube Music.")),
+        setting("Shiny Tauri", "La versión de Shiny para PC hecha en Rust, para gastar menos memoria. La música, las búsquedas y las páginas vienen de YouTube Music."),
+        setting("Versión", el("p", "aside", (() => { const a = window.shiny.updates?.about() ?? {}; return a.version ? `Shiny ${a.version}${a.portable ? " · portable" : ""}` : ""; })()),
+          pill("Buscar actualizaciones", () => window.shiny.updates?.check())),
+        setting("Bienvenida", "Elige otra vez tus artistas, el color, las letras y lo que pasa entre canciones.", pill("Abrir", () => window.shiny.welcome?.()))),
     );
   }
 
@@ -1765,6 +1782,8 @@
   window.shiny.openArtist = (id) => open("artist", id);
   window.shiny.artistOf = artistOf;
   window.shiny.say = say;
+  window.shiny.colourRow = colourRow;
+  window.shiny.refresh = () => show(page.scrollTop);
   Object.assign(window.shiny, { liked, like, likes: () => likes, lists: () => lists, plays: () => everyPlay() });
 
   heart();

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Instalar Shiny</title>
+  <style>
+    /* Shiny's lettering: Pinyon Script, (c) 2022 The PinyonScript Project Authors, github.com/SorkinType/Pinyon (SIL Open Font License 1.1).
+       The sea: a clip from Pexels (Pexels licence), the same as the phone's welcome. */
+    @font-face { font-family: "Pinyon Script"; src: url("fonts/pinyon_script.ttf"); font-display: block; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #f3ece4; user-select: none;
+      font: 14px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+    video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); opacity: 0; transition: opacity 1.4s ease; }
+    video.on { opacity: 1; }
+    .shade { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 50% 42%, rgba(0,0,0,0.3), rgba(0,0,0,0.62) 55%, rgba(0,0,0,0.94)); }
+    .close { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: none; border-radius: 50%; background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.7); font-size: 16px; cursor: pointer; }
+    .close:hover { background: rgba(255,255,255,0.18); color: #fff; }
+    main { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+    h1 { font: 400 96px/1 "Pinyon Script", serif; color: #fff; text-shadow: 0 6px 40px rgba(0,0,0,0.6); }
+    .words { color: rgba(255,255,255,0.75); margin: 6px 0 30px; }
+    .key { padding: 12px 34px; border-radius: 999px; border: none; background: #fff; color: #111; font: 600 15px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; transition: transform 0.15s, opacity 0.3s; }
+    .key:hover { transform: scale(1.03); }
+    .key:disabled { opacity: 0; pointer-events: none; }
+    .bar { width: 260px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); overflow: hidden; margin-top: -34px; opacity: 0; transition: opacity 0.3s; }
+    .bar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 2px; transition: width 0.25s ease; }
+    .on-way .bar { opacity: 1; }
+    .said { margin-top: 14px; min-height: 20px; color: rgba(255,255,255,0.6); font-size: 12.5px; }
+    .done { display: none; flex-direction: column; align-items: center; }
+    .finished .done { display: flex; }
+    .finished .words, .finished #go, .finished .bar, .finished .said { display: none; }
+    .tick { width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; font-size: 24px; font-weight: 700; margin: 4px 0 12px; }
+    .done strong { font-size: 17px; font-weight: 600; }
+    .done p { color: rgba(255,255,255,0.75); margin: 4px 0 22px; }
+    .check { display: flex; align-items: center; gap: 9px; margin: -6px 0 20px; cursor: pointer; color: #f3ece4; }
+    .check input { width: 18px; height: 18px; accent-color: #fff; cursor: pointer; }
+    .foot { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,0.6); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <video id="sea" src="water.mp4" muted loop autoplay playsinline></video>
+  <div class="shade"></div>
+  <button class="close" id="close" title="Cerrar" aria-label="Cerrar">×</button>
+  <main id="box">
+    <h1>Shiny</h1>
+    <p class="words">Tu música, también en la computadora.</p>
+    <button class="key" id="go">Instalar</button>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><i id="fill"></i></div>
+    <p class="said" id="said" aria-live="polite"></p>
+    <div class="done" role="status">
+      <div class="tick" aria-hidden="true">✓</div>
+      <strong>Instalación completada</strong>
+      <p>Shiny se instaló correctamente. Lo tienes en el escritorio y en el menú Inicio.</p>
+      <label class="check"><input type="checkbox" id="launch" checked> Abrir Shiny al cerrar</label>
+      <button class="key" id="end">Finalizar</button>
+    </div>
+  </main>
+  <p class="foot">Se instala solo para ti · Shiny 2.4.0 · GPL-3.0</p>
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
+    const $ = (id) => document.getElementById(id);
+    const sea = $("sea");
+    sea.addEventListener("playing", () => sea.classList.add("on"), { once: true });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) sea.pause();
+    const win = window.__TAURI__.window.getCurrentWindow();
+    $("close").addEventListener("click", () => win.close());
+    // Finalizar: opens Shiny if the box is ticked, and closes the installer either way.
+    $("end").addEventListener("click", () => {
+      if ($("launch").checked) invoke("open").catch((e) => { $("said").textContent = String(e); $("box").classList.remove("finished"); });
+      else win.close();
+    });
+    // The whole square moves with the mouse, anywhere but on its buttons.
+    document.addEventListener("mousedown", (e) => { if (e.button === 0 && !e.target.closest("button")) win.startDragging(); });
+    listen("step", ({ payload }) => {
+      const p = Math.round(payload.at * 100);
+      $("fill").style.width = `${p}%`;
+      $("bar").setAttribute("aria-valuenow", String(p));
+      $("said").textContent = payload.said === "Listo" ? "Listo" : `${payload.said} ${p}%`;
+    });
+    $("go").addEventListener("click", async () => {
+      $("go").disabled = true;
+      $("close").hidden = true;
+      $("box").classList.add("on-way");
+      try {
+        await invoke("install");
+        setTimeout(() => { $("box").classList.add("finished"); $("close").hidden = false; $("end").focus(); }, 500);
+      } catch (e) {
+        $("said").textContent = String(e);
+        $("go").disabled = false;
+        $("go").textContent = "Reintentar";
+        $("close").hidden = false;
+        $("box").classList.remove("on-way");
+      }
+    });
+  </script>
+</body>
+</html>

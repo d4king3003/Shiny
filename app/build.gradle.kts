@@ -27,8 +27,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // major * 1,000,000 + minor * 1,000 + patch, so it only ever rises.
-        versionCode = 2_003_000
-        versionName = "2.3.0"
+        versionCode = 2_004_000
+        versionName = "2.4.0"
     }
     signingConfigs {
         if (releaseStore != null) {
@@ -55,6 +55,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             signingConfig = signingConfigs.findByName("release")
+            // Only to move a listener's data into it over adb (run-as); never for a release that's published.
+            isDebuggable = providers.gradleProperty("aether.debuggableRelease").orNull == "true"
         }
     }
     compileOptions {
