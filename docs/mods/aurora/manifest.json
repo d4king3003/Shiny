@@ -1,0 +1,50 @@
+{
+  "id": "aurora",
+  "name": "Aurora",
+  "version": "1.0",
+  "author": "Shiny",
+  "description": "Un disco que gira con un anillo de barras, un panel de vidrio con la canción y lo que viene después.",
+  "player": {
+    "background": [
+      { "type": "ambient" },
+      { "type": "gradient", "colors": ["#00000000", "#CC05060F"], "opacity": 1 }
+    ],
+    "dim": 0.15,
+    "padding": 24,
+    "align": "center",
+    "header": [
+      { "type": "text", "text": "{queue}", "size": 12, "upper": true, "spacing": 0.15, "wrap": true }
+    ],
+    "blocks": [
+      { "type": "space", "grow": true },
+      { "type": "stack", "height": 330, "blocks": [
+        { "type": "visualizer", "style": "ring", "count": 40, "height": 330, "color": "#88FFFFFF" },
+        { "type": "cover", "shape": "circle", "size": 0.66, "spin": true, "shadow": true,
+          "states": { "@paused": { "scale": 0.9, "opacity": 0.75 } }, "transition": "spring", "enter": "zoom" }
+      ]},
+      { "type": "space", "grow": true },
+      { "type": "box", "glass": 24, "corner": 28, "padding": 18, "gap": 6, "enter": { "type": "rise", "delay": 120 }, "blocks": [
+        { "type": "row", "gap": 10, "blocks": [
+          { "type": "column", "gap": 2, "blocks": [
+            { "type": "title", "size": 22, "align": "start", "lines": 1 },
+            { "type": "artist", "size": 15, "align": "start" }
+          ]},
+          { "type": "button", "action": "like", "size": 40, "color": "accent", "fill": "#00000000" }
+        ]},
+        { "type": "progress", "style": "thick", "color": "played" },
+        { "type": "controls", "size": 52 },
+        { "type": "row", "gap": 0, "blocks": [
+          { "type": "button", "action": "shuffle", "size": 36, "fill": "#00000000" },
+          { "type": "space", "grow": true },
+          { "type": "button", "action": "lyrics", "size": 36, "fill": "#00000000" },
+          { "type": "space", "grow": true },
+          { "type": "button", "action": "queue", "size": 36, "fill": "#00000000" },
+          { "type": "space", "grow": true },
+          { "type": "button", "action": "repeat", "size": 36, "fill": "#00000000" }
+        ]}
+      ]},
+      { "type": "space", "size": 12 },
+      { "type": "text", "text": "a continuación · {next} — {nextArtist}", "size": 12, "when": "@hasNext", "animate": "pulse" }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# Signing & secrets — never commit
+*.jks
+*.p12
+*.keystore
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+secrets.properties
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# The packaged PC app (desktop\package-windows.ps1 makes it again)
+Shiny-PC/
+
+# Tooling scratch
+.kotlin/
+*.log
+bin/
+
+# Community player mods kept on this phone only until their authors say yes
+app/src/main/assets/bundled-mods/
