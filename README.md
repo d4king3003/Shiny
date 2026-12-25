@@ -50,7 +50,7 @@ Necesita Android 10 o superior. Cuando sale una versión nueva, Shiny avisa dent
 ## Qué tiene
 
 - **Sin cuenta y sin registro.** No te pide correo ni contraseña: abres la app y escuchas.
-- **Un menú de inicio a tu manera.** Eliges tus artistas, que salen en Inicio hasta que los que más escuchas toman su lugar; tu reproductor, viéndolos tal como son; si lo quieres a color o en blanco y negro; las letras y lo básico.
+- **Un menú de inicio a tu manera.** Eliges tus artistas, que salen en Inicio hasta que los que más escuchas toman su lugar; tu reproductor, viendo cómo se ve cada uno; si lo quieres a color o en blanco y negro; las letras y lo básico.
 - **Seis reproductores.** Dial, Cartel, Vinilo, Clásico, Carrusel y uno a tu medida que armas tú, además de mods del reproductor en el formato de Mochy Music.
 - **Toda la música de YouTube Music** y tus propios archivos FLAC, ALAC y WAV.
 - **Letras sincronizadas** de varias bibliotecas abiertas, en tres estilos: Verso, Constelaciones y Línea.
@@ -112,7 +112,7 @@ El número queda guardado y Shiny no lo vuelve a mostrar: la casilla dice «Clie
 
 ## Privacidad
 
-Sin anuncios, sin rastreo y sin cuentas propias: tus me gusta, playlists, historial y estadísticas se quedan en tu teléfono. Aparte de la música, Shiny solo hace estas consultas, y cada una se puede apagar en Ajustes:
+Sin anuncios, sin rastreo y sin cuentas propias: tus me gusta, playlists, historial y estadísticas se quedan en tu teléfono, y solo pasan a tu computadora si la vinculas. Aparte de la música, Shiny solo hace estas consultas, y cada una se puede apagar en Ajustes:
 
 | Para | Pregunta a | Envía |
 |---|---|---|
@@ -121,7 +121,7 @@ Sin anuncios, sin rastreo y sin cuentas propias: tus me gusta, playlists, histor
 | Video de la canción | Las páginas públicas de Apple | Título y artista de la canción |
 | Actualizaciones | La lista de versiones de Shiny en GitHub | Nada: solo lee el número de la versión más nueva |
 
-En la computadora pasa lo mismo, con estas diferencias:
+En la computadora hace consultas parecidas (letras sincronizadas, fotos de Apple y la lista de versiones en GitHub), y además:
 
 - **El vínculo con el teléfono** va directo por tu red de casa, cifrado con una llave que solo viaja en el código QR.
 - **«Mostrar lo que escuchas»** le pasa la canción a la aplicación de Discord abierta en tu computadora; Discord la muestra en tu perfil.
