@@ -1713,7 +1713,13 @@
     input.placeholder = "Client ID (solo números)";
     input.inputMode = "numeric";
     input.spellcheck = false;
-    const keep = pill("Usar", () => apply({ client: input.value.trim() || null }));
+    // The saved id is never shown: the field stays empty and only says that one is kept.
+    const keep = pill("Usar", () => {
+      const typed = input.value.trim();
+      if (!typed && state && !state.from_pc && state.client) return;
+      apply({ client: typed || null });
+      input.value = "";
+    });
     let state = null;
     async function apply(change) {
       state = await window.shiny.discordShow(change);
@@ -1730,7 +1736,7 @@
         : state.connected ? "Conectado"
         : "Discord no está abierto";
       idWords.textContent = state.from_pc || state.client ? "" : "Es el «Application ID» en discord.com/developers/applications";
-      if (!state.from_pc && state.client && document.activeElement !== input) input.value = state.client;
+      input.placeholder = !state.from_pc && state.client ? "Client ID guardado" : "Client ID (solo números)";
     }
     key.addEventListener("click", () => state && apply({ on: !state.on }));
     invoke("discord_state").then((s) => { state = s; paint(); }).catch(() => { words.textContent = "No se pudo consultar Discord."; });

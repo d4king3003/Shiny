@@ -72,6 +72,21 @@ Shiny también está para Windows, con su propio **modo escritorio**: la hora en
   <img src="docs/images/readme/pc-desk.png" width="49%" alt="El modo escritorio con la letra sobre el video">
 </p>
 
+### Mostrar en Discord lo que escuchas
+
+Shiny para Windows puede poner en tu perfil de Discord la canción que suena, con su portada y el tiempo. Habla solo con la aplicación de Discord abierta en la misma computadora: no inicia sesión con tu cuenta ni publica nada.
+
+<div align="center">
+<img src="docs/images/readme/discord.png" alt="Ajustes de Shiny para Windows: Discord conectado" width="100%" />
+</div>
+
+1. Entra a [discord.com/developers/applications](https://discord.com/developers/applications) con tu cuenta de Discord y pulsa **New Application**. El nombre que le pongas, por ejemplo «Shiny», es el que se verá como «Escuchando Shiny».
+2. En la página de la aplicación, copia el **Application ID** (solo números).
+3. En Shiny, ve a **Ajustes → Discord**, pega el número en **Aplicación de Discord** y pulsa **Usar**.
+4. Deja **Mostrar lo que escuchas** en **Activado** y ten Discord abierto. Cuando diga **Conectado**, pon una canción: aparecerá en tu perfil.
+
+El número queda guardado y Shiny no lo vuelve a mostrar: la casilla dice «Client ID guardado». Para cambiarlo, escribe otro y pulsa **Usar**.
+
 ## Privacidad
 
 Sin anuncios, sin rastreo y sin cuentas propias: tus me gusta, playlists, historial y estadísticas se quedan en tu teléfono. Aparte de la música, Shiny solo hace estas consultas, y cada una se puede apagar en Ajustes:
