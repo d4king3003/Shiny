@@ -198,12 +198,20 @@ fun Onboarding(onDone: () -> Unit, modifier: Modifier = Modifier, preview: Boole
                     on = offline,
                     onClick = { if (!offline) ask.launch(wanted.toTypedArray()) },
                 )
+                // No account, no sign-up: said plainly before anything starts.
                 Txt(
-                    "Sin rastreo. Puedes cambiar todo esto en Ajustes.",
+                    "Sin cuenta. Sin registro. Solo tu música.",
+                    Type.Label,
+                    color = Ink.White,
+                    align = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Txt(
+                    "No te pedimos correo ni contraseña. Tu historial y tus listas se quedan en tu teléfono.",
                     Type.Meta,
                     color = Ink.White.copy(alpha = 0.74f),
                     align = TextAlign.Center,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
                 GlassButton("Empezar", onClick = { setting = true }, modifier = Modifier.fillMaxWidth(), lit = true)
             }

@@ -24,9 +24,9 @@ fun SourceError.explain(): Load.Failed = when (this) {
     SourceError.Offline -> Load.Failed("Estás sin conexión", "Conéctate a internet y vuelve a intentarlo. Tu biblioteca sigue reproduciendo lo que hay en este teléfono.")
     SourceError.Network -> Load.Failed("Se perdió la conexión", "Revisa tu red y vuelve a intentarlo.")
     is SourceError.RateLimited -> Load.Failed("El servicio de música está ocupado", "Dale un momento y vuelve a intentarlo.")
-    SourceError.AuthRequired -> Load.Failed("Inicia sesión para ver esto", "Esto necesita una cuenta de YouTube Music.")
+    SourceError.AuthRequired -> Load.Failed("Esto no está disponible", "Busca la canción, el álbum o el artista y escúchalo desde ahí.")
     // The session was refused: it ended (signed out elsewhere, or a password changed), not the page.
-    SourceError.AuthExpired -> Load.Failed("Tu sesión ha terminado", "En Ajustes, cierra la sesión de YouTube Music y vuelve a iniciarla.")
+    SourceError.AuthExpired -> Load.Failed("Esto no está disponible", "Busca la canción, el álbum o el artista y escúchalo desde ahí.")
     is SourceError.NotFound -> Load.Failed("Esto ya no está aquí", "Puede que el servicio de música lo haya quitado.")
     is SourceError.NotPlayable -> Load.Failed("Esto no se puede reproducir ahora", reason ?: "Inténtalo más tarde.")
     SourceError.Unsupported -> Load.Failed("No disponible", "Esta fuente no lo ofrece.")

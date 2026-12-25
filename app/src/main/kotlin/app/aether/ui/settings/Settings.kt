@@ -107,6 +107,7 @@ fun SettingsScreen() {
     val sources by container.sources.added.collectAsStateWithLifecycle()
     val addresses by container.settings.addons.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var erasing by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf<String?>(null) }
     val choices by settings.addonChoices.collectAsStateWithLifecycle()
@@ -137,23 +138,18 @@ fun SettingsScreen() {
             }
         }
         item {
-            Section("I", "Cuenta") {
+            // Shiny has no accounts: nothing to sign in to, and what's the listener's stays on this phone.
+            Section("I", "Tu cuenta") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Words(
-                        "YouTube Music",
-                        if (session != null) "Sesión iniciada. El inicio, tu biblioteca y los mixes son los tuyos."
-                        else "Inicia sesión en la página de Google para ver tu inicio, biblioteca y mixes. Shiny nunca ve tu contraseña.",
-                        Modifier.weight(1f),
-                    )
+                    app.aether.core.designsystem.component.Icon(Glyph.Check, size = 18.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Words("Shiny no tiene cuentas", "Usas Shiny sin registrarte: no te pide correo, nombre ni contraseña. Tu historial, tus listas y tus ajustes se guardan aquí, en este teléfono.", Modifier.weight(1f))
+                }
+                Rule()
+                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Words("Borrar mis datos", "Tu historial, tus listas, tus descargas y tus ajustes de este teléfono. Shiny vuelve a empezar desde la bienvenida.", Modifier.weight(1f))
                     Spacer(Modifier.width(18.dp))
-                    if (session != null) {
-                        GlassPill("Cerrar sesión", small = true, onClick = {
-                            container.account.signOut()
-                            container.catalog.clear()
-                        })
-                    } else {
-                        GlassPill("Iniciar sesión", small = true, lit = true, onClick = { context.startActivity(SignInActivity.intent(context)) })
-                    }
+                    GlassPill("Borrar", small = true, onClick = { erasing = true })
                 }
                 Rule()
             }
@@ -411,6 +407,17 @@ fun SettingsScreen() {
         }
         item(key = "colophon") { Colophon() }
     }
+    if (erasing) app.aether.ui.common.ConfirmDialog(
+        "¿Borrar tus datos?",
+        "Se borran de este teléfono tu historial, tus listas, tus me gusta, tus descargas y tus ajustes. No se puede deshacer. Shiny se cierra y vuelve a empezar.",
+        "Borrar todo",
+        onConfirm = {
+            erasing = false
+            // Android's own wipe of this app: everything it keeps, then it closes.
+            (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).clearApplicationUserData()
+        },
+        onDismiss = { erasing = false },
+    )
     if (adding) NameDialog("Dirección de la fuente", "https://", onDone = { typed ->
         adding = false
         val address = typed.trim()

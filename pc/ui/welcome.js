@@ -41,7 +41,7 @@
       pill("Ya uso Shiny en mi teléfono", () => start([phone, basics]), true),
       pill("Empezar desde cero", () => start([artists, basics])),
     );
-    mid.append(ways, el("p", "welcome-door-note", "Con tu teléfono vinculado, tus artistas, me gusta, playlists e historial llegan solos."));
+    mid.append(ways, el("p", "welcome-door-note", "Sin cuenta · Sin registro · Todo se queda aquí"));
     hall.append(water, el("div", "welcome-door-shade"), mid);
     box.append(hall, card);
     if (preview) box.append(el("p", "welcome-note", "Vista previa: no se guarda nada"));

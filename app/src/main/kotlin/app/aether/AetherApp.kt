@@ -108,6 +108,14 @@ class Container(app: Application) {
     val sources = SourceManager(listOf(youtube, local), primaryId = youtube.id)
     val catalog = Catalog()
 
+    init {
+        // Shiny has no sign-in now: a YouTube session kept from before is forgotten, with what it brought.
+        if (account.cookies.value != null) {
+            account.signOut()
+            catalog.clear()
+        }
+    }
+
     /** Playlists made from a link to somebody else's, and the songs they're still without. */
     val imports by lazy { PlaylistImporter(app, scope, http, sources, library) }
 

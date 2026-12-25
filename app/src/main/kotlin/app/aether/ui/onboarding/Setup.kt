@@ -87,7 +87,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 
 /** The steps after the welcome, each its own page: who you listen to, your player, the look, the basics, and YouTube Music. */
-private const val Steps = 5
+private const val Steps = 4
 
 /** The first visit's set-up, over the welcome's water: one step at a time, each one optional. */
 @Composable
@@ -172,8 +172,7 @@ internal fun Setup(onDone: () -> Unit, onBack: () -> Unit, preview: Boolean = fa
                     1 -> ArtistsStep(picked)
                     2 -> PlayerStep(player) { player = it }
                     3 -> LookStep()
-                    4 -> BasicsStep()
-                    else -> AccountStep()
+                    else -> BasicsStep()
                 }
             }
         }
@@ -424,34 +423,5 @@ private fun BasicsStep() {
         Option("Video de la canción", "La portada da paso a su video corto cuando lo tiene.") {
             GlassSegments(listOf("No", "Sí"), if (songVideo) 1 else 0, { settings.setSongVideo(it == 1) })
         }
-    }
-}
-
-// ---- 5. YouTube Music ----
-
-@Composable
-private fun AccountStep() {
-    val container = LocalContainer.current
-    val context = LocalContext.current
-    val session by container.account.cookies.collectAsStateWithLifecycle()
-    Heading("YouTube Music", "Opcional. Si tienes cuenta, puedes traer tus me gusta, tus playlists y un Inicio hecho para ti.")
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
-            "Shiny solo lee tu cuenta: no da me gusta, no cambia tus playlists ni publica nada.",
-            "Lo que es de Shiny (tu reproductor, tus transiciones, tus estadísticas) se queda en el teléfono.",
-            "Puedes iniciar o cerrar sesión cuando quieras en Ajustes.",
-        ).forEach { Txt("·  $it", Type.Meta, color = Ink.Grey) }
-    }
-    Spacer(Modifier.height(28.dp))
-    if (session != null) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Glyph.Check, size = 14.dp)
-            Spacer(Modifier.width(8.dp))
-            Txt("Sesión iniciada", Type.Label, color = Ink.White, upper = true)
-        }
-    } else {
-        GlassButton("Iniciar sesión", onClick = { context.startActivity(SignInActivity.intent(context)) }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        Txt("O toca Entrar para usar Shiny sin cuenta.", Type.Meta, color = Ink.Dim, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
