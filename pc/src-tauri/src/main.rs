@@ -341,6 +341,16 @@ fn set_volume(app: State<'_, App>, volume: f32) {
 }
 
 #[tauri::command]
+fn outputs(app: State<'_, App>) -> player::Outputs {
+    app.player.outputs()
+}
+
+#[tauri::command]
+fn set_output(app: State<'_, App>, name: Option<String>) {
+    app.player.set_output(name)
+}
+
+#[tauri::command]
 async fn search_videos(app: State<'_, App>, query: String) -> Result<Vec<Song>, String> {
     app.yt.search_videos(&query).await
 }
@@ -391,7 +401,7 @@ fn own_faces(app: State<'_, App>) -> Vec<String> {
     files.flatten().filter_map(|e| { let p = e.path(); own_face(&app.dir, p.file_stem()?.to_str()?).map(|_| p.file_stem().unwrap().to_string_lossy().to_lowercase()) }).collect()
 }
 
-/// Whether this is the portable copy: its file is named so ("Shiny-PC-2.4.0-portable.exe").
+/// Whether this is the portable copy: its file is named so ("Shiny-PC-2.4.1-portable.exe").
 fn portable() -> bool {
     std::env::current_exe().ok().and_then(|e| e.file_name().map(|n| n.to_string_lossy().to_lowercase().contains("portable"))).unwrap_or(false)
 }
@@ -865,7 +875,7 @@ fn main() {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn(async move { responder.respond(media(&app, request).await) });
         })
-        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder, preview, autostart, set_autostart, about, update_check, update_install, open_downloads, own_faces])
+        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, outputs, set_output, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder, preview, autostart, set_autostart, about, update_check, update_install, open_downloads, own_faces])
         .run(tauri::generate_context!())
         .expect("Shiny no pudo abrir");
 }

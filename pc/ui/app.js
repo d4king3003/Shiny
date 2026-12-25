@@ -227,6 +227,8 @@ async function tick() {
   try {
     const st = await invoke("status");
     window.shiny.last = st;
+    // The volume key shows the volume the sound really has, whoever changed it.
+    if (!$("volume").matches(":active") && Math.abs($("volume").value - st.volume) > 0.005) { $("volume").value = st.volume; paintVolume(); }
     if (!document.getElementById("list").hidden) render(st);
     for (const fn of window.shiny.listeners) fn(st);
   } catch (_) {}

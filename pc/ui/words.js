@@ -60,14 +60,15 @@
   /** What the player's side found, as {lines, plain}: lines in time, or the words alone. */
   function normal(found, song) {
     if (!found) return { lines: null, plain: null };
+    const from = found.from || "";
     if (found.ttml) {
       const lines = ttml(found.ttml);
       const last = lines.at(-1);
       // Another cut's times are no use.
-      if (lines.length && (!song.duration_ms || (last.end ?? last.start) <= song.duration_ms + 8000)) return { lines, plain: null };
+      if (lines.length && (!song.duration_ms || (last.end ?? last.start) <= song.duration_ms + 8000)) return { lines, plain: null, from };
     }
-    if (found.synced && found.lines.length) return { lines: found.lines.map(line), plain: null };
-    return { lines: null, plain: found.lines.length ? found.lines.map((l) => tidy(l.text)) : null };
+    if (found.synced && found.lines.length) return { lines: found.lines.map(line), plain: null, from };
+    return { lines: null, plain: found.lines.length ? found.lines.map((l) => tidy(l.text)) : null, from };
   }
 
   // The last few songs' words, so desktop mode and Reproduciendo ask once between them.

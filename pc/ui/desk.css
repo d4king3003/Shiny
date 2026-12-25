@@ -129,7 +129,7 @@
 .d-bar {
   position: absolute; left: 545px; top: 896px; width: 830px; height: 72px;
   display: grid; align-items: center;
-  grid-template: 46px 10px / 0 0 44px 46px 44px 36px 14px 44px 12px minmax(0, 1fr) 34px 34px 14px 38px 38px 38px 38px;
+  grid-template: 46px 10px / 0 0 44px 46px 44px 36px 14px 44px 12px minmax(0, 1fr) 34px 34px 14px 38px 38px 38px 38px 38px;
   align-content: center;
   padding: 0 14px;
   border-radius: 36px;
@@ -154,7 +154,7 @@
 .d-by.wrong { color: #ffb4a0; }
 .key.heart { grid-area: 1 / 11; width: 34px; height: 34px; } .key.more-key { grid-area: 1 / 12; width: 34px; height: 34px; font-size: 18px !important; }
 #d-progress { grid-area: 2 / 10 / 3 / 13; height: 10px; }
-.key.words-key { grid-area: 1 / 14 / 3; font-size: 22px !important; } .key.sound-key { grid-area: 1 / 15 / 3; } .key.mix-key { grid-area: 1 / 16 / 3; font-size: 22px !important; } .key.vol-key { grid-area: 1 / 17 / 3; font-size: 22px !important; }
+.key.words-key { grid-area: 1 / 14 / 3; font-size: 22px !important; } .key.sound-key { grid-area: 1 / 15 / 3; } .key.mix-key { grid-area: 1 / 16 / 3; font-size: 22px !important; } .key.out-key { grid-area: 1 / 17 / 3; font-size: 22px !important; } .key.vol-key { grid-area: 1 / 18 / 3; font-size: 22px !important; }
 .d-at, .d-long { display: none; font-size: 13px; color: rgba(255, 255, 255, 0.8); font-variant-numeric: tabular-nums; }
 .d-line { position: relative; height: 22px; cursor: pointer; touch-action: none; }
 .d-line::before, .d-line i { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); transition: height 0.15s, margin 0.15s; }
@@ -162,15 +162,15 @@
 .d-line:hover::before, .d-line:hover i { height: 5px; margin-top: -2.5px; }
 
 /* See-through: the song's place across, and the keys under it. */
-.clear .d-bar { background: none; backdrop-filter: none; box-shadow: none; padding: 0 16px; grid-template: 22px 50px / 42px 34px minmax(0, 1fr) 38px 44px 46px 44px 38px minmax(0, 1fr) 38px 38px 38px 38px; column-gap: 0; }
+.clear .d-bar { background: none; backdrop-filter: none; box-shadow: none; padding: 0 16px; grid-template: 22px 50px / 42px 34px minmax(0, 1fr) 38px 44px 46px 44px 38px minmax(0, 1fr) 38px 38px 38px 38px 38px; column-gap: 0; }
 .clear .d-bar :is(.key.heart, .key.prev, .key.play, .key.fwd) { margin-right: 24px; }
-.clear .d-bar { grid-template-columns: 42px 34px minmax(0, 1fr) 62px 68px 70px 68px 38px minmax(0, 1fr) 38px 38px 38px 38px; }
+.clear .d-bar { grid-template-columns: 42px 34px minmax(0, 1fr) 62px 68px 70px 68px 38px minmax(0, 1fr) 38px 38px 38px 38px 38px; }
 .clear #d-bar-art, .clear .d-bar-words { display: none; }
-.clear .d-at { display: block; grid-area: 1 / 1; } .clear .d-long { display: block; grid-area: 1 / 13; text-align: right; }
-.clear #d-progress { grid-area: 1 / 2 / 2 / 13; height: 22px; margin: 0 14px; }
+.clear .d-at { display: block; grid-area: 1 / 1; } .clear .d-long { display: block; grid-area: 1 / 14; text-align: right; }
+.clear #d-progress { grid-area: 1 / 2 / 2 / 14; height: 22px; margin: 0 14px; }
 .clear .key.more-key { grid-area: 2 / 1; }
 .clear .key.heart { grid-area: 2 / 4; width: 38px; height: 38px; } .clear .key.prev { grid-area: 2 / 5; } .clear .key.play { grid-area: 2 / 6; } .clear .key.fwd { grid-area: 2 / 7; } .clear .key.repeat { grid-area: 2 / 8; }
-.clear .key.words-key { grid-area: 2 / 10; } .clear .key.sound-key { grid-area: 2 / 11; } .clear .key.mix-key { grid-area: 2 / 12; } .clear .key.vol-key { grid-area: 2 / 13; }
+.clear .key.words-key { grid-area: 2 / 10; } .clear .key.sound-key { grid-area: 2 / 11; } .clear .key.mix-key { grid-area: 2 / 12; } .clear .key.out-key { grid-area: 2 / 13; } .clear .key.vol-key { grid-area: 2 / 14; }
 
 /* A new song: its words slide into the bar. */
 .swap { animation: swap 0.45s cubic-bezier(.2, .8, .2, 1); }

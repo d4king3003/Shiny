@@ -55,6 +55,8 @@ enum Cmd {
     Seek(u64),
     Volume(f32),
     Stop,
+    /// Sound goes out by this device from now on; none, whichever the computer uses.
+    Output(Option<String>),
 }
 
 struct Shared {
@@ -89,6 +91,16 @@ pub struct Player {
     customs: Arc<Mutex<HashMap<(String, String), Custom>>>,
     /// What each song opened holds, by its id.
     qualities: Arc<Mutex<HashMap<String, crate::audio::Quality>>>,
+    /// The device chosen to play on (none: the computer's own), and the one sound goes out by now.
+    output: Arc<Mutex<(Option<String>, String)>>,
+}
+
+/// Where sound can go out: the devices, the one chosen (none: the computer's own) and the one in use.
+#[derive(Clone, Serialize)]
+pub struct Outputs {
+    pub devices: Vec<String>,
+    pub chosen: Option<String>,
+    pub current: String,
 }
 
 impl Player {
@@ -125,6 +137,7 @@ impl Player {
             analyses: Arc::new(Mutex::new(HashMap::new())),
             customs: Arc::new(Mutex::new(HashMap::new())),
             qualities: Arc::new(Mutex::new(HashMap::new())),
+            output: Arc::new(Mutex::new((None, String::new()))),
         };
         let me = player.clone();
         std::thread::Builder::new().name("shiny-audio".into()).spawn(move || sound(rx, me)).expect("hilo de audio");
@@ -528,6 +541,30 @@ impl Player {
         let _ = self.tx.send(Cmd::Seek(ms));
     }
 
+    /// The devices sound can go out by, and which is in use.
+    pub fn outputs(&self) -> Outputs {
+        use rodio::cpal::traits::{DeviceTrait, HostTrait};
+        let mut devices: Vec<String> = Vec::new();
+        if let Ok(all) = rodio::cpal::default_host().output_devices() {
+            for d in all {
+                if let Ok(n) = d.name() {
+                    if !devices.contains(&n) {
+                        devices.push(n);
+                    }
+                }
+            }
+        }
+        let (chosen, current) = self.output.lock().unwrap().clone();
+        Outputs { devices, chosen, current }
+    }
+
+    /// Plays on [name] from now on; none follows whatever the computer uses.
+    pub fn set_output(&self, name: Option<String>) {
+        let name = name.filter(|n| !n.trim().is_empty());
+        self.output.lock().unwrap().0 = name.clone();
+        let _ = self.tx.send(Cmd::Output(name));
+    }
+
     pub fn set_volume(&self, volume: f32) {
         let v = volume.clamp(0.0, 1.0);
         self.shared.lock().unwrap().status.volume = v;
@@ -587,26 +624,39 @@ fn gain(v: f32) -> f32 {
     v * v
 }
 
-fn sound(rx: mpsc::Receiver<Cmd>, player: Player) {
-    use crate::mix::{Armed, Deck, Fade, Mixer, Shape, Volume};
-    let (_output, handle) = match rodio::OutputStream::try_default() {
-        Ok(o) => o,
-        Err(_) => {
-            player.shared.lock().unwrap().status.error = Some("No se encontró salida de audio".into());
-            return;
-        }
-    };
-    let sink = match rodio::Sink::try_new(&handle) {
-        Ok(s) => s,
-        Err(_) => {
-            player.shared.lock().unwrap().status.error = Some("No se pudo abrir la salida de audio".into());
-            return;
-        }
-    };
-    // One endless stream: the mixer gives silence when there's nothing to play.
-    sink.append(Mixer::new(player.mix.clone(), player.level.clone(), player.kicks.clone()));
+/// The computer's own output device, by name.
+fn default_output() -> Option<String> {
+    use rodio::cpal::traits::{DeviceTrait, HostTrait};
+    rodio::cpal::default_host().default_output_device()?.name().ok()
+}
+
+/// Opens [want] (or, when it's gone or none is asked, the computer's own) with the one endless stream on it: the
+/// mixer gives silence when there's nothing to play. Paused, until told.
+fn open_output(want: Option<&str>, player: &Player) -> Option<(rodio::OutputStream, rodio::Sink, String)> {
+    use rodio::cpal::traits::{DeviceTrait, HostTrait};
+    let host = rodio::cpal::default_host();
+    let device = want
+        .and_then(|w| host.output_devices().ok()?.find(|d| d.name().ok().as_deref() == Some(w)))
+        .or_else(|| host.default_output_device())?;
+    let name = device.name().unwrap_or_default();
+    let (stream, handle) = rodio::OutputStream::try_from_device(&device).ok()?;
+    let sink = rodio::Sink::try_new(&handle).ok()?;
+    sink.append(crate::mix::Mixer::new(player.mix.clone(), player.level.clone(), player.kicks.clone()));
     sink.pause();
+    Some((stream, sink, name))
+}
+
+fn sound(rx: mpsc::Receiver<Cmd>, player: Player) {
+    use crate::mix::{Armed, Deck, Fade, Shape, Volume};
+    let wanted = player.output.lock().unwrap().0.clone();
+    let Some((mut _output, mut sink, name)) = open_output(wanted.as_deref(), &player).or_else(|| open_output(None, &player)) else {
+        player.shared.lock().unwrap().status.error = Some("No se encontró salida de audio".into());
+        return;
+    };
+    player.output.lock().unwrap().1 = name;
     sink.set_volume(gain(player.status().volume));
+    // While it follows the computer's own device, it looks now and then whether that one changed.
+    let mut looked = std::time::Instant::now();
     let mix = player.mix.clone();
     let mut playing_now = 0u64;
     // The next song, fetched ahead: (the play it follows, its place, its id, bytes, length, fade allowed).
@@ -689,8 +739,51 @@ fn sound(rx: mpsc::Receiver<Cmd>, player: Player) {
                 ready = None;
                 armed = None;
             }
+            Ok(Cmd::Output(want)) => {
+                // The new stream comes in paused; the old one stops before the new one starts, so the song is
+                // never pulled by both.
+                if let Some((stream, fresh, name)) = open_output(want.as_deref(), &player) {
+                    let going = !sink.is_paused();
+                    let old = std::mem::replace(&mut sink, fresh);
+                    old.stop();
+                    drop(old);
+                    _output = stream;
+                    sink.set_volume(gain(player.status().volume));
+                    if going {
+                        sink.play();
+                    }
+                    player.output.lock().unwrap().1 = name;
+                    looked = std::time::Instant::now();
+                }
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
+        }
+        // Following the computer's own device: when it changes (headphones plugged in, another chosen in Windows),
+        // the sound goes there too.
+        if looked.elapsed() > Duration::from_secs(2) {
+            looked = std::time::Instant::now();
+            // The sound always as loud as the volume says, and going whenever the song is shown playing: a song shown
+            // as playing must never be silent until the volume is touched.
+            let (volume, going) = {
+                let sh = player.shared.lock().unwrap();
+                (sh.status.volume, sh.status.playing && !sh.status.loading && sh.loaded)
+            };
+            if (sink.volume() - gain(volume)).abs() > 0.0001 {
+                note(&format!("volume out of step: {} for {}", sink.volume(), gain(volume)));
+                sink.set_volume(gain(volume));
+            }
+            if going && sink.is_paused() {
+                note("shown playing while paused: resumed");
+                sink.play();
+            }
+            let (chosen, current) = player.output.lock().unwrap().clone();
+            if chosen.is_none() {
+                if let Some(now) = default_output().filter(|n| *n != current) {
+                    let _ = player.tx.send(Cmd::Output(None));
+                    player.output.lock().unwrap().1 = now;
+                }
+            }
         }
 
         // Where the song is, and whether it's time for the next.

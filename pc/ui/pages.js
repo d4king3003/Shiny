@@ -139,6 +139,18 @@
     show(route().scroll);
   }
   for (const b of document.querySelectorAll(".room")) b.addEventListener("click", () => enter(b.dataset.room));
+  // The menu folded to its marks, or open: kept as it was left. Folded, each mark says its name on hover.
+  const foldKey = document.getElementById("side-fold");
+  function fold(on) {
+    document.getElementById("list").classList.toggle("folded", on);
+    localStorage.setItem("shiny.sideFolded", on ? "1" : "0");
+    const say = on ? "Abrir el menú" : "Contraer el menú";
+    foldKey.title = say;
+    foldKey.setAttribute("aria-label", say);
+    for (const b of document.querySelectorAll(".room")) b.title = on ? b.querySelector(".room-name").textContent : "";
+  }
+  foldKey.addEventListener("click", () => fold(!document.getElementById("list").classList.contains("folded")));
+  if (localStorage.getItem("shiny.sideFolded") === "1") fold(true);
   $("back").addEventListener("click", back);
   addEventListener("mouseup", (e) => { if (e.button === 3) back(); });
   document.addEventListener("keydown", (e) => {
@@ -525,7 +537,29 @@
   /** Songs not yet heard, on the row that drifts, as on the phone. */
   function picks(songs) {
     const box = el("section", "sec picks");
-    box.append(el("h2", null, "Recomendaciones"), window.shiny.drift(() => songs.map((s, i) => {
+    // Over the heading, in the app's colour, a smaller line rises: other songs, still of their taste.
+    const headKey = el("button", "picks-head"), hint = el("span", "picks-again");
+    headKey.type = "button";
+    hint.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/></svg>';
+    const said = el("span", null, "Buscar otras canciones");
+    hint.append(said);
+    headKey.append(hint, el("h2", null, "Recomendaciones"));
+    headKey.setAttribute("aria-label", "Recomendaciones: buscar otras canciones");
+    headKey.addEventListener("click", async () => {
+      if (headKey.classList.contains("busy")) return;
+      headKey.classList.add("busy");
+      box.classList.add("loading");
+      said.textContent = "Buscando canciones nuevas…";
+      let ok = false;
+      // The light sweeps for a moment at least, even when the songs are already at hand.
+      try { [ok] = await Promise.all([window.shiny.forYou.other(all()), new Promise((r) => setTimeout(r, 900))]); } catch { /* said below */ }
+      headKey.classList.remove("busy");
+      box.classList.remove("loading");
+      if (ok && box.isConnected) { const fresh = picks(window.shiny.forYou.get().songs); fresh.classList.add("renew"); box.replaceWith(fresh); return; }
+      said.textContent = "No encontré otras ahora; prueba en un rato";
+      setTimeout(() => { said.textContent = "Buscar otras canciones"; }, 3500);
+    });
+    box.append(headKey, window.shiny.drift(() => songs.map((s, i) => {
       const c = card({ kind: "song", title: s.title, subtitle: s.artists, art: s.art, song: s }, () => play(songs, i));
       c.classList.add("glass");
       c.querySelector("img").loading = "eager";
@@ -647,16 +681,36 @@
   let queueShown = { home: false, rest: true };
   try { queueShown = { ...queueShown, ...JSON.parse(localStorage.getItem("shiny.queueShown")) }; } catch { /* as it was */ }
   const place = () => route().name === "home" ? "home" : "rest";
+  // The panel holds what's next or the song's words, as on the phone; its keys at the top switch between them.
+  let nextTab = localStorage.getItem("shiny.nextTab") === "words" ? "words" : "queue";
   function layQueue() {
-    $("list").classList.toggle("alone", !queueShown[place()]);
+    const shown = queueShown[place()], words = nextTab === "words";
+    $("list").classList.toggle("alone", !shown);
     $("list").classList.toggle("at-home", place() === "home");
-    $("queue-key").classList.toggle("on", queueShown[place()]);
+    $("list").classList.toggle("words-side", shown && words);
+    $("queue-key").classList.toggle("on", shown && !words);
+    $("lyrics-key").classList.toggle("on", shown && words);
+    $("tab-queue").classList.toggle("on", !words);
+    $("tab-words").classList.toggle("on", words);
+    $("next-title").textContent = words ? "Letra" : "A continuación";
+    $("queue").hidden = words;
+    $("side-words").hidden = !words;
+    if (!words) $("next-from").hidden = true;
+    window.shiny.sideWords?.(shown && words);
   }
-  $("queue-key").addEventListener("click", () => {
-    queueShown[place()] = !queueShown[place()];
-    localStorage.setItem("shiny.queueShown", JSON.stringify(queueShown));
-    layQueue();
-  });
+  const keepNext = () => { localStorage.setItem("shiny.queueShown", JSON.stringify(queueShown)); localStorage.setItem("shiny.nextTab", nextTab); layQueue(); };
+  /** The bar's keys: the panel opens on what they show, and closes when it shows it already. */
+  function showNext(tab) {
+    if (queueShown[place()] && nextTab === tab) queueShown[place()] = false;
+    else { queueShown[place()] = true; nextTab = tab; }
+    keepNext();
+  }
+  window.shiny.showNext = showNext;
+  window.shiny.layQueue = () => layQueue();
+  $("queue-key").addEventListener("click", () => showNext("queue"));
+  $("tab-queue").addEventListener("click", () => { nextTab = "queue"; keepNext(); });
+  $("tab-words").addEventListener("click", () => { nextTab = "words"; keepNext(); });
+  $("next-close").addEventListener("click", () => { queueShown[place()] = false; keepNext(); });
 
   const KINDS = [["all", "Todo"], ["song", "Canciones"], ["artist", "Artistas"], ["album", "Álbumes"], ["video", "Vídeos"], ["playlist", "Listas"]];
   const lookFor = (kind, query) => kind === "song" ? invoke("search", { query }) : kind === "video" ? invoke("search_videos", { query }) : invoke("find", { query, kind });

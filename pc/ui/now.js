@@ -196,11 +196,12 @@
 
   const DIMMED = [1, 0.74, 0.6, 0.48, 0.4, 0.34], SOFT = [0, 1, 1, 1.7, 2.4];
 
-  function verse(lines) {
+  /** [s] is the song it's for; [soft] how much more the lines away from the sung one blur. */
+  function verse(lines, s = song, soft = 1) {
     const node = el("div", "verse"), sheet = el("div", "sheet");
     node.append(sheet);
     const rows = [];
-    const add = (r) => { rows.push(r); sheet.append(r.node); r.node.addEventListener("click", () => { invoke("seek", { ms: Math.max(0, Math.round(r.start - Words.shift.of(song.id))) }); base = { ...base, pos: r.start, at: performance.now() }; hand = 0; }); };
+    const add = (r) => { rows.push(r); sheet.append(r.node); r.node.addEventListener("click", () => { invoke("seek", { ms: Math.max(0, Math.round(r.start - Words.shift.of(s.id))) }); base = { ...base, pos: r.start, at: performance.now() }; hand = 0; }); };
     let hand = 0, lift = 0, heading = null, lit = null;
     const pause = (from, until) => {
       if (until - from < 5000) return;
@@ -246,7 +247,7 @@
           rows.forEach((r, j) => {
             const off = i < 0 ? 0 : Math.abs(j - i), on = j === i;
             r.node.style.opacity = on ? 1 : hand ? 0.8 : DIMMED[Math.min(5, off)];
-            r.node.style.filter = on || hand || !off ? "none" : `blur(${SOFT[Math.min(4, off)]}px)`;
+            r.node.style.filter = on || hand || !off ? "none" : `blur(${SOFT[Math.min(4, off)] * soft}px)`;
             r.node.classList.toggle("on", on);
             if (!on) r.words?.forEach(([, s]) => { s.style.removeProperty("--p"); s.classList.remove("up"); });
           });
@@ -407,7 +408,6 @@
       last = 0;
       requestAnimationFrame(frame);
     } else drawRight();
-    $("lyrics-key").classList.add("on");
   }
   function close() {
     if (box.hidden) return;
@@ -417,10 +417,10 @@
     right.replaceChildren();
     list.classList.remove("words-alone");
     dropFilm();
-    $("lyrics-key").classList.remove("on");
   }
   window.shiny.closeNow = close;
-  $("lyrics-key").addEventListener("click", () => (box.hidden ? open("words") : close()));
+  // The bar's key for the words: in the panel at the right, as on the phone.
+  $("lyrics-key").addEventListener("click", () => { close(); window.shiny.showNext("words"); });
   $("open-now").addEventListener("click", () => (box.hidden ? open() : close()));
   $("now-down").addEventListener("click", close);
   document.querySelector(".side").addEventListener("click", close);
@@ -442,8 +442,9 @@
   }
 
   function apply(st) {
-    if (box.hidden) return;
     base = { pos: st.position_ms, at: performance.now(), playing: st.playing && !st.loading, dur: st.duration_ms };
+    if (sideOn && (st.index != null ? st.queue[st.index] : null)?.id !== sideSong?.id) drawSide();
+    if (box.hidden) return;
     const s = st.index != null ? st.queue[st.index] : null;
     if (song === undefined || s?.id !== song?.id) { song = s ?? null; drawLeft(); drawRight(); }
     else if (side === "queue") queue();
@@ -456,6 +457,66 @@
     }
   }
   window.shiny.listeners.push(apply);
+
+  // --- The words in the panel at the window's right: the page that's sung, as on the phone ---------------------
+
+  const sideBox = $("side-words"), fromKey = $("next-from");
+  let sideOn = false, sideSong, sideScene = null, sideRest = 0;
+  const sideNow = () => {
+    const p = base.pos + (base.playing ? performance.now() - base.at : 0);
+    return (base.dur ? Math.min(p, base.dur) : p) + (sideSong ? Words.shift.of(sideSong.id) : 0);
+  };
+  function sideFrame(t) {
+    if (!sideOn) return;
+    requestAnimationFrame(sideFrame);
+    if (!sideScene || (!base.playing && t - sideRest < 250)) return;
+    sideRest = t;
+    sideScene.step(sideNow(), 0.016);
+  }
+  async function drawSide() {
+    const st = window.shiny.last, s = st?.index != null ? st.queue[st.index] : null;
+    sideSong = s ?? null;
+    sideScene = null;
+    fromKey.hidden = true;
+    if (!s) { sideBox.replaceChildren(quiet("Nada suena", "Elige una canción y su letra saldrá aquí.")); return; }
+    sideBox.replaceChildren(quiet("Buscando la letra", "Se consultan varias bibliotecas a la vez."));
+    let found;
+    try {
+      const own = Words.versions.chosen(s.id);
+      found = own ? { lines: own, own: true } : await Words.of(s);
+    } catch { found = null; }
+    if (!sideOn || sideSong !== s) return;
+    if (!found) { sideBox.replaceChildren(quiet("Sin conexión", "Las letras necesitan conexión la primera vez.")); return; }
+    // Where the words came from; a press goes to the other versions there are.
+    fromKey.hidden = false;
+    fromKey.textContent = found.own ? Words.versions.label(s.id) : `Auto${found.from ? ` · ${found.from}` : ""}`;
+    const lines = found.lines ?? [];
+    if (lines.length) {
+      sideScene = verse(lines, s, 2.2);
+      sideBox.replaceChildren(sideScene.node);
+      sideScene.step(sideNow(), 0.016);
+    } else if (found.plain) {
+      const p = el("div", "plain-words");
+      p.append(...found.plain.map((l) => el("p", null, l || "\u00a0")));
+      sideBox.replaceChildren(p);
+    } else sideBox.replaceChildren(quiet("Esta no tiene letra", "Ninguna de las bibliotecas de letras tiene esta canción."));
+  }
+  fromKey.addEventListener("click", async () => {
+    const s = sideSong;
+    if (!s || Words.versions.asking(s.id)) return;
+    const asking = Words.versions.next(s);
+    fromKey.textContent = Words.versions.label(s.id);
+    await asking;
+    if (sideSong === s) drawSide();
+  });
+  window.shiny.sideWords = (on) => {
+    if (on === sideOn) return;
+    sideOn = on;
+    if (!on) { sideScene = null; sideBox.replaceChildren(); return; }
+    drawSide();
+    requestAnimationFrame(sideFrame);
+  };
+  window.shiny.layQueue?.();
   /** How the words are drawn, chosen from the welcome too: sky, line or verse. */
   window.shiny.nowStyle = (k) => { if (k) { style = k; localStorage.setItem("shiny.nowStyle", k); } return style; };
 })();

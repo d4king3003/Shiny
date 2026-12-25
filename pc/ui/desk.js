@@ -775,14 +775,26 @@
       fill(box);
       track(t, (f) => window.shiny.volume(f)).set(window.shiny.last?.volume ?? 0.8);
     },
+    // Where the sound goes out: the same pane as the window's.
+    outputs() {
+      const box = $("d-pop");
+      const again = () => { if (popped === "outputs") window.ShinyOutputs.draw(box, again); };
+      window.ShinyOutputs.draw(box, again);
+    },
   };
-  const keysOf = { light: "d-light-open", more: "d-more", words: "d-words", sound: "d-sound", volume: "d-volume" };
+  const keysOf = { light: "d-light-open", more: "d-more", words: "d-words", sound: "d-sound", outputs: "d-outputs", volume: "d-volume" };
   function pop(which) {
     popped = popped === which ? null : which;
     const box = $("d-pop");
-    box.hidden = !popped;
     for (const [k, id] of Object.entries(keysOf)) $(id).classList.toggle("lit", popped === k || (k === "words" && wordsOn));
-    if (!popped) return;
+    if (!popped) {
+      // It sinks back into its key before it goes.
+      if (!box.hidden) { box.classList.add("away"); setTimeout(() => { if (!popped) { box.hidden = true; box.classList.remove("away"); } }, 220); }
+      return;
+    }
+    box.classList.remove("away");
+    box.hidden = false;
+    box.classList.toggle("outs", popped === "outputs");
     $("d-search").hidden = true;
     draws[popped]();
     replay(box, "in");

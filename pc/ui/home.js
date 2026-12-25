@@ -193,7 +193,8 @@
     top.append(day, name);
     const ghost = document.createElement("div");
     ghost.className = "mast-ghost sk";
-    box.append(ghost, canvas, top, h1);
+    // Its name only small, beside the day: the portrait has the head to itself.
+    box.append(ghost, canvas, top);
     if (aside) box.append(p);
 
     let over = false, turn = 0, at = 0, moved = 0;
@@ -280,6 +281,21 @@
     const a = [...list], r = dealer(salt);
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
+  }
+
+  /** Shuffled anew each time: for asking for other songs. */
+  const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  /** Without repeats, nor more than [each] by any one artist. */
+  function spread(from, count, each) {
+    const seen = new Set(), by = new Map(), out = [];
+    for (const s of from) {
+      if (out.length >= count) break;
+      if (seen.has(s.id) || seen.has(same(s)) || (by.get(key(s)) ?? 0) >= each) continue;
+      seen.add(s.id).add(same(s));
+      by.set(key(s), (by.get(key(s)) ?? 0) + 1);
+      out.push(s);
+    }
+    return out;
   }
 
   /** A play loses half its say every three weeks; a liked song or one kept in a list counts on. */
@@ -385,6 +401,8 @@
     return {
       day: today(), from: t.heard.size, chosen: chosenSign(), mixes, yours,
       songs: pick(fresh, 15, 2),
+      // The rest, for when they ask for other recommendations.
+      pool: pick(fresh, 220, 4).slice(15),
       similar: [...neighbours.values()].sort((a, b) => b.n - a.n).map((n) => n.item).slice(0, 14),
       releases: [...releases.values()].slice(0, 14),
     };
@@ -399,6 +417,35 @@
     mix: (id) => made?.mixes.find((m) => m.id === id),
     /** The most played, to go back to: these change as they're played. */
     again: (all) => taste(all).songs.filter((s) => s.plays).slice(0, 12).map((s) => s.song),
+    /** Other songs for "Recomendaciones": still of the listener's taste, none of those shown before. When the ones
+        kept run short, new radios from songs of theirs picked at random, not only the favourites. */
+    async other(all) {
+      if (!made) return false;
+      const t = taste(all);
+      const shown = new Set([...(made.shown ?? []), ...made.songs.map((s) => s.id)]);
+      const fits = (s) => s && !shown.has(s.id) && !t.heard.has(s.id);
+      const pool = (made.pool ?? []).filter(fits), ids = new Set(pool.map((s) => s.id));
+      if (pool.length < 30) {
+        // From their own artists, as the first ones were: a song of theirs by each of a few of their top artists,
+        // a different song and different artists each time.
+        const byArtist = t.artists.slice(0, 10).map((a) => shuffle(t.songs.filter((x) => key(x.song) === a.key).slice(0, 6))[0]?.song).filter(Boolean);
+        const seeds = shuffle(byArtist).slice(0, 5);
+        const found = await Promise.all(seeds.map((s) => invoke("radio", { id: s.id }).catch(() => [])));
+        // A song turning up in several of those radios goes surest with them: those first.
+        const count = new Map(), got = new Map();
+        for (const r of found) for (const i of r) if (i.kind === "song" && fits(i.song) && !ids.has(i.id)) { count.set(i.id, (count.get(i.id) ?? 0) + 1); got.set(i.id, i.song); }
+        pool.push(...shuffle([...got.values()]).sort((a, b) => count.get(b.id) - count.get(a.id)));
+      }
+      // The surer ones are first in what's kept: drawn at random from the front, so they still go with them.
+      let next = spread(shuffle(pool.slice(0, 50)), 15, 2);
+      if (next.length < 15) next = [...next, ...spread(shuffle(pool.filter((s) => !next.includes(s))), 15 - next.length, 2)];
+      if (next.length < 6) return false;
+      made.songs = next;
+      made.pool = pool.filter((s) => !next.includes(s)).slice(0, 220);
+      made.shown = [...shown, ...next.map((s) => s.id)].slice(-400);
+      try { localStorage.setItem(KEY, JSON.stringify(made)); } catch { /* kept for this time only */ }
+      return true;
+    },
     /** The listener's artists, large, for the head. */
     faces: () => {
       // The artists chosen in the welcome come first while little has been played, as on the phone.

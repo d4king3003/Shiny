@@ -39,6 +39,8 @@
     leave: F("M2.5 14.5Q12 5.5 21.5 14.5L19 17.5 15.5 15.5V12.5Q12 11.3 8.5 12.5V15.5L5 17.5z"),
     grip: [6, 12, 18].map((y) => dot(9, y, 1.5) + dot(15, y, 1.5)).join(""),
     automix: ring(8.6, 12, 5.8) + ring(15.4, 12, 5.8),
+    spark: F("M12 2.5c.5 6.1 3.4 9 9.5 9.5-6.1.5-9 3.4-9.5 9.5-.5-6.1-3.4-9-9.5-9.5 6.1-.5 9-3.4 9.5-9.5z"),
+    outputs: `<rect x="6" y="2.5" width="12" height="19" rx="2.5"/>` + ring(12, 14.5, 3.6) + dot(12, 7, 1.3),
   };
   const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${MARKS[name]}</svg>`;
   /** Puts a mark in [el], only when it isn't there already. */

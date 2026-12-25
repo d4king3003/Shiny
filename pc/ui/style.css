@@ -38,9 +38,11 @@ html, body {
 /* The window: the rooms at the left, the page, what's next, and the player along the foot. */
 #list[hidden] { display: none; }
 #list {
+  --side: 212px;
   height: calc(100% - 100px);
   display: grid;
-  grid-template-columns: 212px 1fr 320px;
+  transition: grid-template-columns 0.42s cubic-bezier(.3, 1.15, .5, 1);
+  grid-template-columns: var(--side) 1fr 320px;
 }
 
 .side {
@@ -67,6 +69,29 @@ html, body {
 .room.on { background: color-mix(in srgb, var(--glow) 13%, transparent); color: var(--ink); }
 .room.on span { color: var(--glow); }
 .side-foot { margin-top: auto; }
+
+/* The menu folds to its marks and opens again: Shiny's name gives way to its star, each room keeps only its mark,
+   and Modo escritorio its screen. The key to fold it sits on the menu's edge. */
+.side { position: relative; min-width: 0; }
+.brand { position: relative; height: 66px; white-space: nowrap; }
+.brand-word { display: inline-block; transition: opacity 0.25s, transform 0.4s cubic-bezier(.3, 1.3, .5, 1); }
+.brand-star { position: absolute; left: 50%; top: 18px; width: 30px; height: 30px; margin-left: -15px; fill: var(--glow); opacity: 0; transform: scale(0.4) rotate(-90deg); transition: opacity 0.25s, transform 0.45s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--glow) 55%, transparent)); }
+.side-fold { position: absolute; top: 44px; right: -13px; z-index: 5; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: none; border-radius: 50%;
+  background: #1d1b21; box-shadow: inset 0 0 0 1px var(--line), 0 4px 14px rgba(0,0,0,0.5); color: var(--soft); cursor: pointer; opacity: 0; transition: opacity 0.2s, color 0.15s, background 0.15s; }
+.side:hover .side-fold, .side-fold:focus-visible { opacity: 1; }
+.side-fold:hover { color: #fff; background: #29262e; }
+.side-fold svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.4s cubic-bezier(.3, 1.3, .5, 1); }
+.room .room-name { width: auto; text-align: left; font-size: inherit; white-space: nowrap; overflow: hidden; transition: opacity 0.2s, max-width 0.4s cubic-bezier(.3, 1.1, .5, 1); max-width: 160px; }
+.room { transition: background 0.15s, color 0.15s, padding 0.4s cubic-bezier(.3, 1.1, .5, 1), gap 0.4s; }
+.desk-ic { position: absolute; left: 50%; bottom: 46px; width: 28px; height: 28px; margin-left: -14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(0.5); transition: opacity 0.25s, transform 0.4s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 2px 10px rgba(0,0,0,0.6)); }
+#list.folded { --side: 76px; }
+#list.folded .brand-word { opacity: 0; transform: translateX(-20px); }
+#list.folded .brand-star { opacity: 1; transform: none; }
+#list.folded .side-fold svg { transform: rotate(180deg); }
+#list.folded .room { gap: 0; padding: 11px 15px; }
+#list.folded .room .room-name { opacity: 0; max-width: 0; }
+#list.folded .desk-open strong { opacity: 0; scale: 0.8; }
+#list.folded .desk-ic { opacity: 1; transform: none; }
 
 .page-box { position: relative; min-width: 0; min-height: 0; }
 .page {
@@ -313,7 +338,7 @@ h2 {
 }
 .desk-open.live .desk-light { animation: none; }
 @keyframes desk-breath { 50% { opacity: 0.85; } }
-.desk-open strong { position: relative; will-change: transform; font: italic 400 32px/1.08 Georgia, serif; text-align: center; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55); transition: scale 0.3s cubic-bezier(.3, 1.4, .5, 1); }
+.desk-open strong { position: relative; will-change: transform; font: italic 400 32px/1.08 Georgia, serif; text-align: center; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55); transition: scale 0.3s cubic-bezier(.3, 1.4, .5, 1), opacity 0.2s; }
 .desk-open strong > span { display: block; white-space: nowrap; }
 
 .desk-open:hover strong { scale: 1.06; }
@@ -621,8 +646,8 @@ h2 {
 .join-key.open { background: #f3ece4; color: #141217; border-color: #f3ece4; }
 
 /* The transition editor, in the side panel. */
-#list.mixing { grid-template-columns: 212px 1fr 440px; }
-aside.next.mixing > h2, aside.next.mixing > #queue { display: none; }
+#list.mixing { grid-template-columns: var(--side) 1fr 440px; }
+aside.next.mixing > :is(h2, #queue, .next-top, .next-head, .side-words) { display: none; }
 .side-mix { overflow-y: auto; min-height: 0; padding-right: 6px; scrollbar-width: thin; }
 .mix-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .mix-head h2 { flex: 1; margin: 0; font-size: 19px; }
@@ -665,7 +690,7 @@ aside.next.mixing > h2, aside.next.mixing > #queue { display: none; }
 .caption .shrink, .caption.big .grow { display: none; }
 .caption.big .shrink { display: inline; }
 #list { height: calc(100% - 28px); }
-#list.alone:not(.mixing) { grid-template-columns: 212px 1fr; }
+#list.alone:not(.mixing) { grid-template-columns: var(--side) 1fr; }
 #list.alone:not(.mixing) aside.next { display: none; }
 #list.at-home .backdrop { display: none; }
 .page { padding-bottom: 130px; }
@@ -855,7 +880,7 @@ button.now { border: none; background: none; color: inherit; font: inherit; text
 
 /* "Recomendaciones": covers on glass that drift, bent at the sides (drift.js). */
 .picks { text-align: center; }
-.picks h2 { font-size: 40px; line-height: 1.15; margin: 0 0 6px; }
+.picks h2 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; }
 .drift-box { margin: 0 -40px; }
 .lens { position: absolute; width: 0; height: 0; }
 .drift { overflow: clip; padding: 24px 0; cursor: grab; touch-action: pan-y; user-select: none; }
@@ -1006,3 +1031,89 @@ html[data-look="colour"] .banner.mono .banner-media { filter: none; }
 .skeleton-shelf .bar { width: 200px; height: 20px; border-radius: 10px; margin-bottom: 18px; }
 .skeleton-shelf .row { display: flex; gap: 16px; overflow: hidden; }
 .skeleton-shelf .card { flex: none; width: 168px; height: 212px; border-radius: 20px; }
+
+/* Where the sound goes out: a pane of glass that rises from its key at the bar's end and sinks back into it. */
+.out-pane { position: fixed; z-index: 60; width: 340px; max-height: min(560px, calc(100vh - 140px)); overflow-y: auto; scrollbar-width: none;
+  padding: 14px; border-radius: 22px; background: rgba(30, 30, 34, 0.86); backdrop-filter: blur(28px) saturate(1.25);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 24px 60px rgba(0,0,0,0.55);
+  transform-origin: bottom right; animation: out-in 0.42s cubic-bezier(.25, 1.35, .45, 1); }
+.out-pane.out-away, .d-pop.away { animation: out-away 0.22s cubic-bezier(.4, 0, .9, .5) forwards; }
+@keyframes out-in { from { opacity: 0; transform: translateY(18px) scale(0.9); } }
+@keyframes out-away { to { opacity: 0; transform: translateY(14px) scale(0.92); } }
+.out-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
+.out-head .ic { width: 18px; height: 18px; }
+.out-head strong { font-size: 16px; font-weight: 600; }
+.out-card { border-radius: 16px; background: rgba(255,255,255,0.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+  background: linear-gradient(90deg, #eee var(--at, 80%), rgba(255,255,255,0.14) var(--at, 80%)); }
+.out-list { padding: 4px; }
+.out-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: none; border-radius: 12px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.out-item:hover { background: rgba(255,255,255,0.08); }
+.out-item i { display: grid; flex: none; color: rgba(255,255,255,0.8); }
+.out-item .ic { width: 17px; height: 17px; }
+.out-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.out-words strong { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.out-words span { font-size: 12px; color: rgba(255,255,255,0.58); line-height: 1.3; }
+.out-item.on .out-words span { color: var(--glow); }
+.out-check { width: 18px; height: 18px; flex: none; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.out-note { padding: 10px; color: var(--soft); }
+.d-pop.outs { width: 360px; padding: 14px; max-height: 560px; overflow-y: auto; scrollbar-width: none; }
+
+/* "Recomendaciones" is also the key for other songs: it takes the app's colour, and a smaller line rises over it. */
+.picks-head { position: relative; display: inline-block; padding: 30px 24px 0; margin-top: -30px; border: none; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.picks-head h2 { transition: color 0.3s, text-shadow 0.3s, scale 0.3s cubic-bezier(.3, 1.4, .5, 1); }
+.picks-head:is(:hover, :focus-visible, .busy) h2 { color: var(--glow); text-shadow: 0 0 30px color-mix(in srgb, var(--glow) 45%, transparent); }
+.picks-head:active h2 { scale: 0.97; }
+.picks-head:focus-visible { outline: none; }
+.picks-again { position: absolute; left: 50%; top: 4px; display: flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--glow);
+  font: 600 11px/1 "Segoe UI Variable", "Segoe UI", sans-serif; letter-spacing: 0.14em; text-transform: uppercase;
+  opacity: 0; transform: translate(-50%, 12px); filter: blur(4px); transition: opacity 0.25s, transform 0.4s cubic-bezier(.3, 1.4, .5, 1), filter 0.3s; pointer-events: none; }
+.picks-head:is(:hover, :focus-visible, .busy) .picks-again { opacity: 1; transform: translate(-50%, 0); filter: none; }
+.picks-again svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: rotate 0.5s cubic-bezier(.3, 1.3, .5, 1); }
+.picks-head:hover .picks-again svg { rotate: 90deg; }
+.picks-head.busy .picks-again svg { animation: picks-spin 0.8s linear infinite; }
+@keyframes picks-spin { to { rotate: 360deg; } }
+/* While the other songs are looked for, the carousel's own cards go blank, and a light sweeps across them. */
+.picks.loading .card.glass { pointer-events: none; }
+.picks.loading .card.glass::before { opacity: 0; transition: opacity 0.3s; }
+.picks.loading .card.glass :is(img, strong, span) { color: transparent; border-radius: 18px; opacity: 1; filter: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0.05) 35%, color-mix(in srgb, var(--glow) 22%, rgba(255,255,255,0.12)) 50%, rgba(255,255,255,0.05) 65%) 0 0 / 300% 100%;
+  animation: sk-sweep 1.4s ease-in-out infinite; }
+.picks.loading .card.glass img { object-position: -9999px 0; }
+.picks.loading .card.glass strong { width: 78%; margin: 0 auto 6px; height: 15px; border-radius: 8px; }
+.picks.loading .card.glass span { width: 52%; margin: 0 auto; height: 12px; border-radius: 6px; }
+.picks.renew .drift-box { animation: picks-renew 0.7s cubic-bezier(.25, 1, .4, 1) both; }
+@keyframes picks-renew { from { opacity: 0; transform: translateY(24px) scale(0.97); filter: blur(6px); } }
+@media (prefers-reduced-motion: reduce) { .picks-again, .picks.renew .drift-box { transition: none; animation: none; } }
+
+/* The panel at the right: its two keys at the top, what's next or the song's words, as on the phone. */
+#list.words-side:not(.mixing) { grid-template-columns: var(--side) 1fr 380px; }
+.next-top { display: flex; align-items: center; justify-content: space-between; margin: -18px 0 14px 4px; }
+.next-tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,0.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+.next-tabs button { width: 34px; height: 28px; display: grid; place-items: center; padding: 0; border: none; border-radius: 999px; background: none; color: rgba(255,255,255,0.55); cursor: pointer; transition: background 0.25s, color 0.2s; }
+.next-tabs button:hover { color: #fff; }
+.next-tabs button.on { background: rgba(255,255,255,0.14); color: #fff; }
+.next-tabs svg { width: 16px; height: 16px; }
+.next-tabs svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.next-tabs svg path.solid { fill: currentColor; stroke: none; }
+.next-close { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: none; border-radius: 50%; background: none; color: rgba(255,255,255,0.6); cursor: pointer; }
+.next-close:hover { color: #fff; background: rgba(255,255,255,0.08); }
+.next-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.next-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-left: 4px; }
+.next-head h2 { margin: 0; }
+.next-from { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 12px; border: none; border-radius: 999px; background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.85); font: 600 12px/1.2 "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; transition: background 0.2s; }
+.next-from::after { content: " ›"; color: rgba(255,255,255,0.5); }
+.next-from:hover { background: rgba(255,255,255,0.15); }
+.side-words { flex: 1; min-height: 0; margin: 6px -22px 0 -10px; animation: side-words-in 0.45s cubic-bezier(.25, 1, .4, 1); }
+@keyframes side-words-in { from { opacity: 0; transform: translateY(14px); } }
+.side-words[hidden] { display: none; }
+.side-words .verse { mask-image: linear-gradient(transparent 0%, #000 14%, #000 70%, transparent 98%); }
+.side-words .sheet { max-width: none; padding: 0 18px 0 14px; }
+.side-words .sheet p { padding: 8px 6px; font: 800 24px/30px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+.side-words .answer { font: italic 600 17px/22px "Segoe UI Variable", "Segoe UI", sans-serif; }
+.side-words .gap { height: 44px; }
+.side-words .gap i { width: 10px; height: 10px; }
+.side-words .quiet { padding: 60px 16px; text-align: left; }
+.side-words .quiet h2 { font-size: 24px; }
+.side-words .plain-words { padding: 20px 18px 120px; text-align: left; font: 600 18px/27px "Segoe UI Variable", "Segoe UI", sans-serif; }
+.side-words .quiet { align-items: flex-start; justify-content: flex-start; }
+#queue[hidden] { display: none; }
