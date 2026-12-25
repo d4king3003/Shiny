@@ -370,6 +370,7 @@ fun Shell() {
                         }
                         Corner(nav, player)
                         SettingsKey(nav, screenWidth)
+                        LinkKey(nav, screenWidth)
                         PageCornerMenu(actions.corner, shown = nav.depth > 1 && !player.visible)
                         Box(Modifier.fillMaxSize().placedWhile { !dockUnderPlayer }) {
                             Dock(nav, playback, player, dock)
@@ -550,6 +551,37 @@ private fun BoxScope.SettingsKey(nav: Navigator, screenWidth: Float) {
             },
         live = true,
     )
+}
+
+/**
+ * Its twin in the other corner: the computer's QR code read from Profile, so the phone's plays, lists and likes
+ * reach Shiny for PC. The same glass, above the frost, riding with Profile.
+ */
+@Composable
+private fun BoxScope.LinkKey(nav: Navigator, screenWidth: Float) {
+    val sync = LocalContainer.current.sync
+    var scanning by remember { mutableStateOf(false) }
+    val shown by animateFloatAsState(if (nav.depthOf(Tab.Profile) == 1) 1f else 0f, KeyArrives, label = "link")
+    val there by remember { derivedStateOf { shown > 0.004f && nav.rail.showing(Tab.Profile) } }
+    GlassCircle(
+        Glyph.Qr,
+        "Vincular con tu computadora",
+        { scanning = true },
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .padding(start = Space.edge, top = 6.dp)
+            .placedWhile { there }
+            .graphicsLayer {
+                val k = 0.6f + 0.4f * shown
+                scaleX = k
+                scaleY = k
+                alpha = shown.coerceIn(0f, 1f)
+                translationX = nav.rail.offset(Tab.Profile) * screenWidth
+            },
+        live = true,
+    )
+    if (scanning) app.aether.ui.settings.LinkScanner(onFound = { code -> scanning = false; sync.pair(code) }, onClose = { scanning = false })
 }
 
 /** "Nº 308 · Wed 4 Nov": the day of the year, as an issue of a magazine is numbered. */

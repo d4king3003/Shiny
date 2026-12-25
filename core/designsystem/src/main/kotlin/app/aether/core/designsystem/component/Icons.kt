@@ -154,13 +154,20 @@ fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: C
                 }
             }
             Glyph.Qr -> {
-                // Three corner marks and a scatter of dots: a QR code at a glance.
-                for ((x, y) in listOf(3f to 3f, 14f to 3f, 3f to 14f)) {
-                    drawRoundRect(color, p(x + 0.7f, y + 0.7f), Size(5.6f * u, 5.6f * u), androidx.compose.ui.geometry.CornerRadius(1.4f * u), style = stroke)
-                    drawRect(color, p(x + 2.5f, y + 2.5f), Size(2f * u, 2f * u))
+                // Solid, as the gear is: three corner marks (a thick frame round a square) and a few blocks.
+                val r = androidx.compose.ui.geometry.CornerRadius(1.6f * u)
+                for ((x, y) in listOf(2.5f to 2.5f, 13.5f to 2.5f, 2.5f to 13.5f)) {
+                    val frame = Path().apply {
+                        fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(x * u, y * u, (x + 8f) * u, (y + 8f) * u, r))
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect((x + 2.2f) * u, (y + 2.2f) * u, (x + 5.8f) * u, (y + 5.8f) * u, androidx.compose.ui.geometry.CornerRadius(0.6f * u)))
+                    }
+                    drawPath(frame, color)
+                    drawRoundRect(color, p(x + 3.1f, y + 3.1f), Size(1.8f * u, 1.8f * u), androidx.compose.ui.geometry.CornerRadius(0.4f * u))
                 }
-                for ((x, y) in listOf(14f to 14f, 17.5f to 14f, 14f to 17.5f, 17.5f to 17.5f, 19.5f to 19.5f, 11f to 11f, 11f to 4f, 4f to 11f)) {
-                    drawRect(color, p(x, y), Size(2f * u, 2f * u))
+                val block = androidx.compose.ui.geometry.CornerRadius(0.7f * u)
+                for ((x, y) in listOf(13.5f to 13.5f, 18f to 13.5f, 15.75f to 15.75f, 13.5f to 18f, 18f to 18f)) {
+                    drawRoundRect(color, p(x, y), Size(3.5f * u, 3.5f * u), block)
                 }
             }
             Glyph.Trash -> {
