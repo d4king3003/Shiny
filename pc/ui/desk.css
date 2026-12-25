@@ -1,0 +1,276 @@
+[hidden] { display: none !important; }
+
+/* Desktop mode, as Shiny for PC's: drawn on a 1920×1080 stage, scaled to the screen as one piece. */
+#desk {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+  font-family: "Segoe UI", sans-serif;
+  --tone: #e8a25c;
+  --tone-2: #c06bd8;
+  --tone-3: #5b7cff;
+  --rim: rgba(255, 255, 255, 0.16);
+  --spring: cubic-bezier(.3, 1.4, .5, 1);
+}
+#desk i { font-style: normal; }
+
+.wall { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+.cover-blur { position: absolute; inset: -8%; background-size: cover; background-position: center; filter: blur(60px) saturate(1.2); opacity: 0; transition: opacity 1.8s ease; }
+.cover-blur.on { opacity: 1; }
+.wall video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s ease; }
+.wall video.on { opacity: 1; }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.35) 50%, rgba(0,0,0,0.7) 100%); transition: opacity 1.2s ease; }
+.shade.film { opacity: 0.55; }
+
+/* The light at the screen's edges: drawn small each frame and stretched, which softens it for free. */
+.light { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.light.off { display: none; }
+
+.stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; color: #fff; }
+.stage button { border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.stage button:focus-visible, .stage [tabindex]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.stage strong, .q-head span, .names, .d-by, .row-words span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.names button { padding: 0; }
+.names button:hover { color: #fff; text-decoration: underline; }
+.glass { background: rgba(28, 31, 34, 0.7); backdrop-filter: blur(24px) saturate(1.2); border: 1px solid var(--rim); }
+
+/* The hour, its figures drawn by hand, thin and very tall. */
+.clock { position: absolute; left: 50%; top: 62px; width: 420px; margin-left: -210px; display: flex; flex-direction: column; align-items: center; color: var(--tone); transition: color 1.5s ease; }
+.clock .date { font-size: 19.5px; line-height: 1.28; font-weight: 600; color: color-mix(in srgb, var(--tone), #fff 15%); }
+.clock .digits { display: flex; align-items: center; gap: 14px; height: 306px; margin-top: 14px; }
+.digits svg { height: 270px; overflow: visible; stroke-width: 12; }
+.digits .edge { stroke: color-mix(in srgb, var(--tone), #fff 40%); opacity: 0.95; }
+.digits .deep { stroke: color-mix(in srgb, var(--tone), #000 20%); stroke-width: 8; }
+.digits circle { fill: color-mix(in srgb, var(--tone), #fff 30%); stroke: none; }
+.digits svg.tick { animation: tick 0.7s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tick { from { opacity: 0; transform: translateY(-26px) scaleY(0.9); filter: blur(8px); } }
+
+.disc { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(16, 18, 20, 0.45) !important; box-shadow: inset 0 0 0 1px var(--rim); font-size: 22px !important; transition: transform 0.25s var(--spring), background 0.15s; }
+.disc:hover { background: rgba(70, 74, 80, 0.6) !important; }
+.disc:active, .key:active { transform: scale(0.92); }
+.disc.small { width: 36px; height: 36px; font-size: 18px !important; }
+.disc.lit { background: rgba(255, 255, 255, 0.24) !important; }
+.disc.busy svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* What's next, leaning back on the left; the song that's on stands out of it as a slab of glass. */
+.d-queue { position: absolute; left: 205px; top: 355px; width: 315px; height: 640px; display: flex; flex-direction: column; transform: perspective(760px) rotateY(18deg); }
+.d-queue header { display: flex; align-items: center; gap: 6px; padding: 0 0 14px 6px; }
+.d-queue.empty .d-four, .d-queue.empty .q-head, .d-queue.empty #d-refresh { display: none; }
+.d-four { width: 52px; height: 52px; flex: none; display: grid; grid-template-columns: 25px 25px; gap: 1px 2px; margin-right: 6px; }
+.d-four img { width: 25px; height: 25px; border-radius: 6px; object-fit: cover; display: block; }
+.q-head { flex: 1; min-width: 0; }
+.q-head strong { display: block; font-size: 19px; line-height: 1.28; font-weight: 700; }
+.q-head span { display: block; font-size: 14px; color: rgba(255,255,255,0.65); }
+.d-queue ol, .d-mine { list-style: none; flex: 1; min-height: 0; position: relative; overflow: hidden auto; scrollbar-width: none; padding: 6px 12px 30px; mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 40px), transparent); }
+.d-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px !important; border-radius: 14px; text-align: left; cursor: pointer; transition: transform 0.5s var(--spring), background 0.15s; }
+.d-row:hover { background: rgba(255, 255, 255, 0.09) !important; }
+.d-row > img, .d-row > .blank-art { width: 46px; height: 46px; flex: none; border-radius: 9px; object-fit: cover; background: rgba(255, 255, 255, 0.1); display: grid; place-items: center; }
+.row-words { flex: 1; min-width: 0; }
+.row-words strong, .row-words span { display: block; font-weight: 600; font-size: 16px; line-height: 1.28; }
+.row-words strong { color: rgba(255, 255, 255, 0.92); }
+.row-words span { font-weight: 400; font-size: 13.5px; color: rgba(255, 255, 255, 0.6); }
+.d-row.on {
+  z-index: 2;
+  margin: 8px 0;
+  transform: perspective(720px) scale(1.05, 1.12) rotateY(-9deg) rotateX(5deg);
+  background: linear-gradient(color-mix(in srgb, #5a6462, var(--tone) 18%), #2a302f) !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone), #fff 30%), -5px 5px 0 color-mix(in srgb, var(--tone), #000 45%), 0 8px 26px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+.d-row.on strong { color: color-mix(in srgb, var(--tone), #fff 30%); }
+.d-row .moves { display: none; }
+.d-row:hover .moves, .d-row:focus-within .moves { display: flex; }
+.d-row.on .moves { display: none; }
+.moves button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: 15px !important; }
+.moves button:hover { background: rgba(255, 255, 255, 0.16); }
+.waves { display: none; align-items: flex-end; gap: 3px; width: 22px; height: 20px; flex: none; }
+.d-row.on .waves { display: flex; }
+.waves i { width: 3px; height: 20px; border-radius: 2px; background: color-mix(in srgb, var(--tone), #fff 20%); transform: scaleY(0.15); transform-origin: bottom; }
+.d-mine h3 { padding: 8px; font-size: 16px; font-weight: 700; }
+.d-mine p { padding: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.65); }
+.d-row.enter { animation: row-in 0.5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-36px); } }
+
+/* The song's cover, stood a little sideways beside its words. */
+.d-card { position: absolute; left: 530px; top: 440px; width: 292px; display: flex; flex-direction: column; align-items: center; transition: opacity 0.5s ease, transform 0.75s cubic-bezier(.25, 1.1, .4, 1), visibility 0.75s; }
+.d-card.away { opacity: 0; visibility: hidden; transform: perspective(860px) translateX(-380px) rotateY(40deg) scale(0.82); }
+.cc { position: relative; width: 292px; padding: 12px 12px 16px; border-radius: 26px; background: linear-gradient(rgba(38, 43, 46, 0.9), rgba(58, 64, 64, 0.9)); box-shadow: inset 0 0 0 1.5px var(--rim); text-align: center; will-change: transform; }
+.cc img { width: 268px; height: 268px; border-radius: 17px; object-fit: cover; display: block; background: rgba(255, 255, 255, 0.06); }
+.cc strong { display: block; margin-top: 14px; font-size: 20px; line-height: 1.28; font-weight: 600; }
+.cc .names { display: block; font-size: 16px; line-height: 1.28; color: rgba(255, 255, 255, 0.75); }
+.cc canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.versions { margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 7px 16px !important; border-radius: 999px; background: rgba(37, 40, 43, 0.6) !important; box-shadow: inset 0 0 0 1px var(--rim); font-size: 14px !important; font-weight: 600 !important; transition: background 0.15s; }
+.versions:hover { background: rgba(80, 84, 90, 0.7) !important; }
+
+.d-hello { position: absolute; left: 0; right: 0; top: 400px; text-align: center; font-size: 18px; color: rgba(255, 255, 255, 0.8); }
+
+/* The words: in one line under the bar, beside the one cover, or alone in the middle. */
+.d-lyrics { position: absolute; left: 510px; top: 430px; width: 900px; height: 390px; transition: opacity 0.35s ease; }
+.d-lyrics.beside { left: 850px; width: 940px; transform: scale(0.82); }
+.d-lyrics.under { left: 310px; top: 970px; width: 1300px; height: 96px; }
+.d-lyrics.settle { animation: settle 0.7s var(--spring); }
+@keyframes settle { from { opacity: 0; scale: 0.88; } }
+.d-lyrics.behind { opacity: 0; }
+
+.d-tools { position: absolute; left: 545px; top: 836px; width: 830px; height: 46px; display: flex; justify-content: space-between; align-items: center; }
+.d-tools .left, .d-tools .right { display: flex; align-items: center; gap: 14px; }
+.dots { display: flex; gap: 8px; }
+.dots button { width: 18px; height: 18px; padding: 0; display: grid; place-items: center; }
+.dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); transition: transform 0.3s var(--spring), background 0.2s; }
+.dots button:hover::before { background: rgba(255, 255, 255, 0.75); }
+.dots button.on::before { background: #fff; transform: scale(1.33); }
+.d-named { display: none; position: absolute; left: 50%; width: 300px; margin-left: -153px; text-align: center; }
+.clear .d-named { display: block; }
+.d-named strong { display: block; font-size: 17px; font-weight: 600; line-height: 1.28; }
+.d-named .names { display: block; font-size: 14px; color: rgba(255, 255, 255, 0.75); }
+
+/* The bar of glass. */
+.d-bar {
+  position: absolute; left: 545px; top: 896px; width: 830px; height: 72px;
+  display: grid; align-items: center;
+  grid-template: 46px 10px / 0 0 44px 46px 44px 36px 14px 44px 12px minmax(0, 1fr) 34px 34px 14px 38px 38px 38px 38px;
+  align-content: center;
+  padding: 0 14px;
+  border-radius: 36px;
+  background: rgba(37, 40, 43, 0.55);
+  backdrop-filter: blur(26px) saturate(1.25);
+  box-shadow: inset 0 0 0 1px var(--rim), 0 18px 44px rgba(0, 0, 0, 0.28);
+}
+.key { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 20px !important; color: rgba(255, 255, 255, 0.9) !important; transition: transform 0.25s var(--spring), background 0.15s; }
+.key:hover { background: rgba(255, 255, 255, 0.1) !important; }
+.key.lit { background: rgba(255, 255, 255, 0.18) !important; }
+.key.big { width: 44px; height: 44px; font-size: 29px !important; }
+.key.play { width: 46px; height: 46px; }
+.key.play.busy { animation: pulse 1s ease-in-out infinite; }
+.key.prev { grid-area: 1 / 3 / 3; } .key.play { grid-area: 1 / 4 / 3; } .key.fwd { grid-area: 1 / 5 / 3; }
+.key.repeat { grid-area: 1 / 6 / 3; width: 36px; height: 36px; }
+#d-bar-art { grid-area: 1 / 8 / 3; width: 44px; height: 44px; border-radius: 9px; object-fit: cover; cursor: pointer; background: rgba(255, 255, 255, 0.08); }
+#d-bar-art:not([src]) { visibility: hidden; }
+.d-bar-words { grid-area: 1 / 10; min-width: 0; align-self: end; }
+.d-bar-words strong { display: block; font-size: 17px; line-height: 1.28; font-weight: 600; }
+.d-by { display: block; font-size: 14px; line-height: 1.28; color: rgba(255, 255, 255, 0.65); }
+.d-by .names { color: rgba(255, 255, 255, 0.8); }
+.d-by.wrong { color: #ffb4a0; }
+.key.heart { grid-area: 1 / 11; width: 34px; height: 34px; } .key.more-key { grid-area: 1 / 12; width: 34px; height: 34px; font-size: 18px !important; }
+#d-progress { grid-area: 2 / 10 / 3 / 13; height: 10px; }
+.key.words-key { grid-area: 1 / 14 / 3; font-size: 22px !important; } .key.sound-key { grid-area: 1 / 15 / 3; } .key.mix-key { grid-area: 1 / 16 / 3; font-size: 22px !important; } .key.vol-key { grid-area: 1 / 17 / 3; font-size: 22px !important; }
+.d-at, .d-long { display: none; font-size: 13px; color: rgba(255, 255, 255, 0.8); font-variant-numeric: tabular-nums; }
+.d-line { position: relative; height: 22px; cursor: pointer; touch-action: none; }
+.d-line::before, .d-line i { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); transition: height 0.15s, margin 0.15s; }
+.d-line i { background: rgba(255, 255, 255, 0.92); transform-origin: left; transform: scaleX(0); }
+.d-line:hover::before, .d-line:hover i { height: 5px; margin-top: -2.5px; }
+
+/* See-through: the song's place across, and the keys under it. */
+.clear .d-bar { background: none; backdrop-filter: none; box-shadow: none; padding: 0 16px; grid-template: 22px 50px / 42px 34px minmax(0, 1fr) 38px 44px 46px 44px 38px minmax(0, 1fr) 38px 38px 38px 38px; column-gap: 0; }
+.clear .d-bar :is(.key.heart, .key.prev, .key.play, .key.fwd) { margin-right: 24px; }
+.clear .d-bar { grid-template-columns: 42px 34px minmax(0, 1fr) 62px 68px 70px 68px 38px minmax(0, 1fr) 38px 38px 38px 38px; }
+.clear #d-bar-art, .clear .d-bar-words { display: none; }
+.clear .d-at { display: block; grid-area: 1 / 1; } .clear .d-long { display: block; grid-area: 1 / 13; text-align: right; }
+.clear #d-progress { grid-area: 1 / 2 / 2 / 13; height: 22px; margin: 0 14px; }
+.clear .key.more-key { grid-area: 2 / 1; }
+.clear .key.heart { grid-area: 2 / 4; width: 38px; height: 38px; } .clear .key.prev { grid-area: 2 / 5; } .clear .key.play { grid-area: 2 / 6; } .clear .key.fwd { grid-area: 2 / 7; } .clear .key.repeat { grid-area: 2 / 8; }
+.clear .key.words-key { grid-area: 2 / 10; } .clear .key.sound-key { grid-area: 2 / 11; } .clear .key.mix-key { grid-area: 2 / 12; } .clear .key.vol-key { grid-area: 2 / 13; }
+
+/* A new song: its words slide into the bar. */
+.swap { animation: swap 0.45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes swap { from { opacity: 0; transform: translateX(26px); } }
+
+/* The covers' wheel: the song in front, the queue fanning away at both sides. */
+.d-wheel { position: absolute; left: 510px; top: 448px; width: 900px; height: 360px; perspective: 1600px; transition: opacity 0.45s ease, transform 0.75s var(--spring), visibility 0.75s; }
+.d-wheel.away { opacity: 0; visibility: hidden; transform: perspective(860px) translateY(210px) rotateX(48deg) scale(0.45); }
+.w-card { position: absolute; left: 312px; top: 0; width: 276px; padding: 12px 12px 16px; border-radius: 24px; background: linear-gradient(rgba(38, 43, 46, 0.92), rgba(58, 64, 64, 0.92)); box-shadow: inset 0 0 0 1.5px var(--rim); text-align: center; cursor: pointer; will-change: transform, opacity; }
+.w-card img { width: 252px; height: 252px; border-radius: 16px; object-fit: cover; display: block; background: rgba(255, 255, 255, 0.06); }
+.w-card strong { display: block; margin-top: 14px; font-size: 20px; line-height: 1.28; font-weight: 600; }
+.w-card span { display: block; font-size: 16px; line-height: 1.28; color: rgba(255,255,255,0.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The small panes the bar's keys open, over their end of it. */
+.d-pop { position: absolute; left: 1075px; bottom: 256px; width: 300px; padding: 8px; border-radius: 20px; background: rgba(28, 31, 34, 0.78); backdrop-filter: blur(26px) saturate(1.2); box-shadow: inset 0 0 0 1px var(--rim), 0 20px 50px rgba(0, 0, 0, 0.35); z-index: 6; animation: pop-in 0.4s cubic-bezier(.25, 1.35, .45, 1); transform-origin: bottom right; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(20px) scale(0.92); } }
+.d-pop .pair { display: grid; grid-template-columns: 1fr 1fr; }
+.d-pop .choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 10px; font-size: 16px; line-height: 1.28; text-align: left; }
+.d-pop .choice:hover { background: rgba(255,255,255,0.1); }
+.d-pop .choice.on { font-weight: 600; }
+.d-pop .choice.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; flex: none; }
+.d-pop .label { padding: 6px 12px 0; font-size: 13px; color: rgba(255,255,255,0.68); }
+.d-pop .swatches { display: flex; justify-content: space-between; padding: 8px 12px; }
+.d-pop .swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+.d-pop .swatches button.on { border-color: #fff; }
+.d-pop .vol { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 20px; }
+.d-pop .vol .d-line { flex: 1; }
+
+/* The search over the bar: what's found above, the field at the foot. */
+.d-search { position: absolute; left: 545px; top: 300px; width: 830px; height: 524px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; z-index: 5; }
+.d-found { min-height: 0; padding: 10px; border-radius: 24px; overflow-y: auto; scrollbar-width: none; background: rgba(28, 31, 34, 0.86); animation: pop-in 0.4s cubic-bezier(.25, 1.2, .45, 1); transform-origin: bottom; }
+.d-found p { padding: 10px; font-size: 16px; color: rgba(255, 255, 255, 0.7); }
+.d-found h4 { padding: 6px 8px 2px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+.d-row.round > img { border-radius: 50%; }
+.d-tabs { display: flex; justify-content: center; gap: 8px; }
+.d-tabs button { padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; background: rgba(28, 31, 34, 0.88); box-shadow: inset 0 0 0 1px var(--rim); }
+.d-tabs button.on { background: #fff; color: #000; }
+.d-field { height: 56px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-radius: 28px; font-size: 20px; }
+.d-field input { flex: 1; border: none; background: none; outline: none; color: #fff; font: 400 18px "Segoe UI", sans-serif; user-select: text; }
+.d-field input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.explicit { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.6); color: #000; font: 700 10px "Segoe UI", sans-serif; vertical-align: 1px; }
+
+/* An artist, opened from their name; it stands where the covers do. */
+.d-artist { position: absolute; left: 545px; top: 405px; width: 830px; height: 420px; display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; background: linear-gradient(rgba(42, 45, 51, 0.96), rgba(21, 23, 27, 0.96)); box-shadow: inset 0 0 0 1px var(--rim); z-index: 4; transition: opacity 0.35s ease, transform 0.6s var(--spring), visibility 0.6s; }
+.d-artist.away { opacity: 0; visibility: hidden; transform: perspective(860px) translateY(210px) rotateX(48deg) scale(0.45); }
+.a-head { position: relative; height: 150px; flex: none; }
+.a-head > img { position: absolute; right: 0; top: 0; width: 430px; height: 100%; object-fit: cover; object-position: center 30%; mask-image: linear-gradient(90deg, transparent, #000 55%); }
+.a-words { position: absolute; left: 24px; bottom: 8px; width: 500px; }
+.a-pills { display: flex; gap: 6px; margin-bottom: 6px; }
+.a-pills button, .a-pills span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.a-pills .on { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.a-words strong { display: block; font-size: 32px; line-height: 1.28; }
+.a-words > span { font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+.a-head .disc { position: absolute; right: 12px; top: 12px; }
+.a-tools { display: flex; align-items: center; gap: 14px; padding: 6px 20px; flex: none; }
+.a-tools input { flex: 1; min-width: 0; padding: 7px 14px; border: none; outline: none; border-radius: 18px; background: rgba(255, 255, 255, 0.12); color: #fff; font: 400 14px "Segoe UI", sans-serif; user-select: text; }
+.a-tools .gap { flex: 1; }
+.a-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; padding: 0 14px 10px; }
+.a-body > div { min-height: 0; display: flex; flex-direction: column; }
+.a-body h4 { display: flex; align-items: center; gap: 6px; padding: 0 10px 4px; font-size: 16px; }
+.a-body h4 .key { width: 26px; height: 26px; font-size: 15px !important; }
+.a-list { overflow-y: auto; scrollbar-width: none; }
+.a-list .d-row { padding: 5px 10px !important; border-radius: 10px; gap: 10px; font-size: 12px; }
+.a-list .d-row > img { width: 38px; height: 38px; border-radius: 7px; }
+.a-list .row-words strong { font-size: 14px; }
+.a-list .row-words span { font-size: 12px; }
+.a-list .n { width: 16px; color: rgba(255, 255, 255, 0.6); }
+.a-list .key { width: 30px; height: 30px; font-size: 15px !important; }
+.d-artist p { padding: 24px; font-size: 15px; color: rgba(255, 255, 255, 0.7); }
+
+/* Discord, at the right edge: its key, and its pane sliding in under it. */
+.d-voice-key { position: absolute; right: 56px; top: 292px; }
+.d-voice { position: absolute; right: 56px; top: 350px; width: 300px; padding: 14px; border-radius: 22px; background: linear-gradient(rgba(32, 36, 40, 0.92), rgba(43, 48, 54, 0.92)); box-shadow: inset 0 0 0 1.5px var(--rim); z-index: 4; transform: perspective(1200px) rotateY(-12deg); transition: opacity 0.4s ease, transform 0.6s cubic-bezier(.25, 1.1, .4, 1), visibility 0.6s; }
+.d-voice.away { opacity: 0; visibility: hidden; transform: perspective(1200px) translateX(380px) rotateY(-42deg); }
+.d-voice h3 { font-size: 18px; line-height: 1.28; font-weight: 600; overflow-wrap: anywhere; }
+.d-voice p { margin-top: 2px; font-size: 13px; line-height: 1.35; color: rgba(255, 255, 255, 0.7); }
+.d-voice p.good { color: #3bd17a; }
+.d-voice p.bad { margin-top: 8px; color: #ff9da2; }
+.v-people { margin-top: 10px; max-height: 300px; overflow-y: auto; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.v-who { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: rgba(255, 255, 255, 0.78); }
+.v-who img { width: 38px; height: 38px; flex: none; padding: 3px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px transparent; transition: box-shadow 0.18s; }
+.v-who span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-who .ic { width: 16px; height: 16px; flex: none; color: #ff8a90; }
+.v-who.talking { color: #fff; }
+.v-who.talking img { box-shadow: inset 0 0 0 2.5px #3bd17a; }
+.v-keys { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.v-keys .key { width: 46px; height: 46px; font-size: 22px !important; background: rgba(255, 255, 255, 0.1) !important; }
+.v-keys .key:hover { background: rgba(255, 255, 255, 0.18) !important; }
+.v-keys .key.red { background: rgba(255, 92, 100, 0.28) !important; color: #ff9da2 !important; }
+.stage .v-link { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 10px; padding: 2px 0; font-size: 12.5px; text-align: left; color: rgba(255, 255, 255, 0.8); }
+.v-link:hover { color: #fff !important; }
+.v-link.share { color: #aab3ff !important; }
+.v-link i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.v-link i.on { background: #3bd17a; }
+.d-voice label { display: block; margin-top: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.d-voice input { display: block; width: 100%; margin-top: 4px; padding: 8px; border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: #fff; font: 400 13px "Segoe UI", sans-serif; user-select: text; }
+.d-voice input:focus-visible { outline: 2px solid #fff; }
+.stage .v-go { width: 100%; margin-top: 12px; padding: 10px; border-radius: 10px; background: #5865f2; font-size: 14px; font-weight: 600; }
+.v-go:hover { background: #6b77f5 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #desk *, #desk *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

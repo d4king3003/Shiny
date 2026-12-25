@@ -1,0 +1,74 @@
+/* A song's words, in each of their looks. The box gives the size; --tone is the light's colour. */
+.wl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; animation: wl-in 0.5s cubic-bezier(.2, .9, .3, 1.05) both; }
+.wl.out { animation: wl-out 0.42s cubic-bezier(.3, 0, .6, 1) forwards; }
+@keyframes wl-in { from { opacity: 0; transform: translateY(33%); } }
+@keyframes wl-out { to { opacity: 0; transform: translateY(-33%); } }
+.wl.look-Neon { animation-name: neon-in; }
+.wl.look-Neon.out { animation-name: neon-out; }
+@keyframes neon-in { from { opacity: 0; transform: scale(0.8); } }
+@keyframes neon-out { to { opacity: 0; transform: scale(1.2); } }
+.wb { max-width: 100%; font-family: "Segoe UI", sans-serif; font-weight: 700; line-height: 1.22; color: #fff; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.wb.flow { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; }
+.nx { max-width: 100%; margin-top: 18px; font-size: 28px; line-height: 1.28; color: rgba(255, 255, 255, 0.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small .nx { margin-top: 2px; font-size: 18px; }
+.said { font-weight: 400; color: rgba(255, 255, 255, 0.6); white-space: normal; }
+.lone { color: var(--tone); }
+
+.stage-w, .poster { font-family: "Cooper Black", "Rockwell Extra Bold", Georgia, serif; font-weight: 700; line-height: 1.08; }
+.st-row { display: flex; justify-content: center; gap: 26px; width: max-content; margin: 0 auto; }
+.st-row:nth-child(odd) { transform: rotate(-1.6deg); }
+.st-row:nth-child(even) { transform: rotate(1.4deg); }
+.st-row.gone { position: absolute; visibility: hidden; }
+.st { color: #f6f1e7; opacity: 0; transform: translateY(40px) scale(0.7); filter: blur(10px); text-shadow: 0 5px 18px rgba(0, 0, 0, 0.55); transition: transform 0.5s cubic-bezier(.3, 1.5, .5, 1), opacity 0.25s, filter 0.3s, color 0.25s; }
+.st.came { opacity: 1; transform: none; filter: none; }
+.st.now { color: color-mix(in srgb, var(--tone), #ffd34d 45%); }
+
+.sw { position: relative; margin: 0 0.13em; transition: transform 0.35s cubic-bezier(.3, 1.5, .5, 1); }
+.sw.up { transform: translateY(-0.09em); }
+.sw .base { color: rgba(255, 255, 255, 0.38); }
+.sw .full { position: absolute; left: 0; top: 0; color: color-mix(in srgb, var(--tone), #fff 15%); text-shadow: 0 0 26px color-mix(in srgb, var(--tone) 80%, transparent); clip-path: inset(0 100% 0 0); }
+
+.neon { text-transform: uppercase; line-height: 1.2; }
+.nw { margin: 0 0.16em; color: transparent; -webkit-text-stroke: 1.4px rgba(255, 255, 255, 0.45); text-shadow: none; transition: color 0.25s, text-shadow 0.25s; }
+.nw.lit { color: #fff; -webkit-text-stroke-color: #fff; text-shadow: 0 0 14px var(--tone), 0 0 48px var(--tone); }
+
+.head-w { position: relative; width: 100%; height: 1.15em; font-family: Impact, "Segoe UI", sans-serif; line-height: 1.15; text-transform: uppercase; }
+.hw { position: absolute; inset: 0; display: grid; place-content: center; text-shadow: 0 5px 20px rgba(0, 0, 0, 0.55); animation: slam 0.34s cubic-bezier(.2, 1.1, .4, 1); }
+.hw.off { animation: slam-off 0.2s ease-in forwards; }
+@keyframes slam { from { opacity: 0; transform: translateX(50%) scale(1.7, 0.85); filter: blur(14px); } }
+@keyframes slam-off { to { opacity: 0; transform: translateX(-50%); } }
+.mural { position: absolute; inset: 0; }
+.mw { position: absolute; left: 50%; top: 50%; font: 400 30px "Segoe Print", cursive; text-transform: uppercase; white-space: nowrap; color: color-mix(in srgb, var(--tone) 25%, #fff); }
+
+.fish { text-transform: uppercase; line-height: 1.45; }
+.fr { display: flex; justify-content: center; width: max-content; margin: 0 auto; }
+.fl { display: inline-block; color: rgba(255, 255, 255, 0.34); transition: color 0.2s; }
+.fw.came .fl { color: color-mix(in srgb, var(--tone) 5%, #fff); }
+.fw.now .fl { color: color-mix(in srgb, var(--tone) 80%, #fff); }
+
+.typed { width: 100%; white-space: normal; font-family: Consolas, monospace; line-height: 1.3; color: #f4f1ea; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+.typed i { font-style: normal; color: var(--tone); margin-right: -0.55em; }
+.typed i.dark, .typed .rest { visibility: hidden; }
+
+.wavy { line-height: 1.35; }
+.wv { margin: 0 0.14em; }
+.wv span { display: inline-block; color: rgba(255, 255, 255, 0.45); transition: color 0.12s; }
+.wv span.came { color: color-mix(in srgb, var(--tone), #fff 20%); text-shadow: 0 0 22px color-mix(in srgb, var(--tone) 70%, transparent); }
+
+.casc { position: relative; width: 100%; height: 100%; }
+.casc p { position: absolute; left: 0; right: 0; top: 50%; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; transition: transform 0.6s cubic-bezier(.2, .9, .3, 1), opacity 0.5s, filter 0.5s, color 0.4s; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.5); }
+.casc p.now { color: color-mix(in srgb, var(--tone) 35%, #fff); }
+
+.wait-w { display: flex; flex-direction: column; align-items: center; gap: 0.6em; font-weight: 400; color: rgba(255, 255, 255, 0.75); }
+.small .wait-w { gap: 2px; }
+.cd { display: flex; gap: 0.87em; }
+.cd i { width: 0.87em; height: 0.87em; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.cd b { display: block; width: 100%; height: 100%; border-radius: 50%; background: color-mix(in srgb, var(--tone), #fff 25%); }
+
+.bk { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; justify-content: center; transform: rotate(-3deg); font: 400 46px "Segoe Print", cursive; color: color-mix(in srgb, var(--tone), #fff 45%); text-shadow: 0 0 20px var(--tone); }
+.bk.big { padding-left: 220px; }
+.bk.small { font-size: 20px; }
+.bk.under { top: auto; bottom: -14px; }
+.bk.big.under { font-size: 36px; }
+.bk span { margin: 0 0.14em; opacity: 0; transform: scale(0.6); transition: transform 0.4s cubic-bezier(.3, 1.6, .5, 1), opacity 0.2s; }
+.bk span.came { opacity: 1; transform: none; }

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shiny</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="words.css">
+  <link rel="stylesheet" href="desk.css">
+</head>
+<body>
+  <header class="caption" id="caption" data-tauri-drag-region>
+    <button id="win-min" title="Minimizar" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg></button>
+    <button id="win-max" title="Maximizar" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path class="grow" d="M.5.5h9v9h-9z"/><path class="shrink" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
+    <button id="win-close" title="Cerrar" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
+  </header>
+  <div id="list">
+    <div class="backdrop" id="backdrop"></div>
+    <nav class="side">
+      <div class="brand">Shiny</div>
+      <button class="room on" data-room="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7 4.5v15l12-7.5z"/></svg>Escuchar</button>
+      <button class="room" data-room="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Descubrir</button>
+      <button class="room" data-room="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3.5 15 3.5 9.2A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20z"/></svg>Biblioteca</button>
+      <button class="room" data-room="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4.2 4-6 7.5-6s6.5 1.8 7.5 6"/></svg>Perfil</button>
+      <button class="room" data-room="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg>Ajustes</button>
+      <div class="side-foot">
+        <button class="desk-open" id="open-desk" title="Modo escritorio" aria-label="Modo escritorio">
+          <span class="desk-light"></span>
+          <strong><span>Modo</span> <span>escritorio</span></strong>
+        </button>
+      </div>
+    </nav>
+    <main class="page-box">
+      <button class="back" id="back" hidden title="Atrás">←</button>
+      <section class="page" id="page"></section>
+    </main>
+    <aside class="next">
+      <h2>A continuación</h2>
+      <ol class="songs small" id="queue"></ol>
+    </aside>
+    <section class="now-panel" id="now" hidden>
+      <div class="now-left" id="now-left">
+        <span class="strap">Reproduciendo</span>
+        <div class="now-cover"><img id="now-art" alt=""><video id="now-film" muted playsinline></video></div>
+        <h1 id="now-title"></h1>
+        <button class="by link" id="now-artist" title="Ver al artista"></button>
+        <p class="aside" id="now-album"></p>
+        <p class="hq-now" id="now-hq" hidden></p>
+        <div class="chips" id="now-sides"></div>
+      </div>
+      <div class="now-right" id="now-right"></div>
+      <div class="chips now-looks" id="now-looks"></div>
+      <aside class="now-drawer" id="now-drawer"></aside>
+      <button class="back" id="now-down" title="Cerrar" data-ic="down"></button>
+    </section>
+    <footer class="bar">
+      <button class="now" id="open-now" title="Reproduciendo">
+        <img id="art" alt="">
+        <span class="words">
+          <span class="title" id="title">Elige algo que escuchar</span>
+          <span class="artist-line"><span class="hq-mark" id="hq" hidden></span><span class="artist" id="artist"></span></span>
+        </span>
+      </button>
+      <div class="keys">
+        <button id="prev" title="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M19 5v14L8 12zM5 5h2.2v14H5z"/></svg></button>
+        <button id="toggle" class="round" title="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true" class="go"><path class="solid" d="M7.5 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="rest"><path class="solid" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button>
+        <button id="next" title="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M5 5v14l11-7zM16.8 5H19v14h-2.2z"/></svg></button>
+      </div>
+      <div class="time">
+        <span id="at">0:00</span>
+        <div class="track" id="track"><div class="fill" id="fill"></div></div>
+        <span id="length">0:00</span>
+      </div>
+      <div class="ends">
+        <button class="like" id="like" title="Me gusta"></button>
+        <button class="queue-key" id="lyrics-key" title="Letra" data-ic="quote"></button>
+        <button class="queue-key" id="queue-key" title="Lo que sigue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h10"/><path class="solid" d="M17 11v8l5-4z"/></svg></button>
+        <label class="volume">
+          <span>Volumen</span>
+          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
+        </label>
+      </div>
+    </footer>
+  </div>
+
+  <div class="menu" id="menu" hidden></div>
+  <div class="modal" id="modal" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <div id="desk" hidden>
+    <div class="wall" id="d-wall">
+      <div class="cover-blur" id="d-blur-a"></div>
+      <div class="cover-blur" id="d-blur-b"></div>
+      <video id="d-video-a" muted playsinline preload="auto"></video>
+      <video id="d-video-b" muted playsinline preload="auto"></video>
+      <div class="shade" id="d-shade"></div>
+    </div>
+    <canvas class="light" id="d-light" width="480" height="270"></canvas>
+    <div class="stage" id="d-stage">
+      <div class="clock" id="d-clock">
+        <div class="date" id="d-date"></div>
+        <div class="digits" id="d-time"></div>
+      </div>
+
+      <div class="d-card" id="d-card">
+        <div class="cc" id="d-cc">
+          <img id="d-card-art" alt="">
+          <strong id="d-card-title"></strong>
+          <span class="names" id="d-card-artist"></span>
+          <canvas id="d-burn" hidden></canvas>
+        </div>
+        <button class="versions" id="d-versions"><i data-ic="search"></i><span>Otras letras</span></button>
+      </div>
+
+      <section class="d-queue" id="d-queue">
+        <header>
+          <div class="d-four" id="d-four"></div>
+          <div class="q-head">
+            <strong>A continuación</strong>
+            <span id="d-queue-after"></span>
+          </div>
+          <button class="disc small" id="d-lists" data-ic="lists" title="Tus listas" aria-label="Tus listas"></button>
+          <button class="disc small" id="d-refresh" data-ic="refresh" title="Otras canciones después de esta" aria-label="Otras canciones después de esta"></button>
+        </header>
+        <ol id="d-queue-list"></ol>
+        <div class="d-mine" id="d-mine" hidden></div>
+      </section>
+
+      <p class="d-hello" id="d-hello" hidden></p>
+      <div class="d-wheel" id="d-wheel"></div>
+      <div class="d-lyrics" id="d-lyrics"></div>
+
+      <div class="d-tools">
+        <div class="left">
+          <button class="disc" id="d-eye" data-ic="eye" title="Mostrar u ocultar la portada" aria-label="Mostrar u ocultar la portada"></button>
+          <div class="dots" id="d-dots"></div>
+        </div>
+        <div class="d-named">
+          <strong id="d-named-title"></strong>
+          <span class="names" id="d-named-artist"></span>
+        </div>
+        <div class="right">
+          <button class="disc" id="d-cards" data-ic="cards" title="Carrusel de portadas" aria-label="Carrusel de portadas"></button>
+          <button class="disc" id="d-search-open" data-ic="search" title="Buscar" aria-label="Buscar"></button>
+          <button class="disc" id="d-light-open" data-ic="ring" title="Luz" aria-label="Luz"></button>
+          <button class="disc" id="d-leave" data-ic="collapse" title="Salir del modo escritorio" aria-label="Salir del modo escritorio"></button>
+        </div>
+      </div>
+
+      <div class="d-artist away" id="d-artist"></div>
+      <button class="disc d-voice-key" id="d-voice-open" data-ic="chat" title="Discord" aria-label="Discord"></button>
+      <section class="d-voice away" id="d-voice" aria-label="Discord"></section>
+      <div class="d-pop" id="d-pop" hidden></div>
+      <div class="d-search" id="d-search" hidden>
+        <div class="d-found glass" id="d-found" hidden></div>
+        <div class="d-tabs" id="d-tabs" hidden></div>
+        <label class="d-field glass"><i data-ic="search"></i><input id="d-query" type="text" placeholder="Buscar canción, artista o álbum" spellcheck="false" autocomplete="off"></label>
+      </div>
+
+      <div class="d-bar" id="d-bar">
+        <button class="key big prev" id="d-prev" data-ic="back" title="Anterior" aria-label="Anterior"></button>
+        <button class="key big play" id="d-toggle" data-ic="play" title="Reproducir" aria-label="Reproducir"></button>
+        <button class="key big fwd" id="d-next" data-ic="forward" title="Siguiente" aria-label="Siguiente"></button>
+        <button class="key repeat" id="d-repeat" data-ic="repeat" title="Repetir esta canción" aria-label="Repetir esta canción"></button>
+        <img id="d-bar-art" alt="" title="El artista">
+        <div class="d-bar-words">
+          <strong id="d-bar-title">Nada suena</strong>
+          <span class="d-by"><span class="names" id="d-bar-artist"></span><span id="d-bar-album"></span></span>
+        </div>
+        <button class="key heart" id="d-heart" data-ic="heart" title="Me gusta" aria-label="Me gusta"></button>
+        <button class="key more-key" id="d-more" data-ic="dots" title="Más" aria-label="Más"></button>
+        <span class="d-at" id="d-at">0:00</span>
+        <div class="d-line" id="d-progress"></div>
+        <span class="d-long" id="d-long">0:00</span>
+        <button class="key words-key" id="d-words" data-ic="quote" title="Letra" aria-label="Letra"></button>
+        <button class="key sound-key" id="d-sound" data-ic="sliders" title="Ecualizador" aria-label="Ecualizador"></button>
+        <button class="key mix-key" id="d-automix" data-ic="automix" title="Automix" aria-label="Automix"></button>
+        <button class="key vol-key" id="d-volume" data-ic="speaker" title="Volumen" aria-label="Volumen"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+  <script src="words.js"></script>
+  <script src="sound.js"></script>
+  <script src="mixer.js"></script>
+  <script src="beat.js"></script>
+  <script src="home.js"></script>
+  <script src="art.js"></script>
+  <script src="drift.js"></script>
+  <script src="pages.js"></script>
+  <script src="line.js"></script>
+  <script src="now.js"></script>
+  <script src="light.js"></script>
+  <script src="desk.js"></script>
+  <script src="voice.js"></script>
+</body>
+</html>
