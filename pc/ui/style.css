@@ -696,7 +696,8 @@ svg .solid { fill: currentColor; stroke: none; }
   mask-composite: intersect;
 }
 .mast canvas.on { opacity: 0.92; }
-.mast h1 { position: relative; font-size: 100px; margin: 0 0 14px; }
+/* Its name in Shiny's own lettering, as the brand at the top of the side. */
+.mast h1 { position: relative; font: 400 128px/1.1 "Pinyon Script", Georgia, serif; color: var(--glow); margin: 0 0 6px; text-shadow: 0 6px 34px rgba(0,0,0,0.55); }
 .mast .aside { position: relative; font: italic 400 17px/1.4 Georgia, serif; }
 .page.enter:has(.mast) { animation-name: page-fade; }
 @keyframes page-fade { from { opacity: 0; } }
@@ -850,9 +851,10 @@ button.now { border: none; background: none; color: inherit; font: inherit; text
 .drift-steps i.done { background: #fff; }
 .drift-steps i.on { width: 24px; background: #fff; }
 
-/* The day, on a capsule of glass at the top of Escuchar. */
+/* The day, on a capsule of glass at the top of Inicio, and the page's name beside it. */
+.day-row { position: absolute; left: 40px; top: 30px; display: flex; align-items: center; gap: 18px; z-index: 1; }
+.mast-name { color: #fff; font-size: 15px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
 .day {
-  position: absolute; left: 40px; top: 30px;
   display: flex; align-items: center; gap: 8px;
   padding: 7px 13px 7px 10px;
   border-radius: 99px;

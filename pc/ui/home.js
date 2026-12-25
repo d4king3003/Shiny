@@ -184,9 +184,16 @@
     day.className = "day";
     day.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.5 8.6 3.4 11.5 12 12-8.6.5-11.500 3.400-12 12-.5-8.600-3.400-11.500-12-12C8.600 11.500 11.500 8.600 12 0z"/></svg>';
     day.append(`Nº ${n}  ·  ${d.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}`);
+    // The page's name beside the day, as on the phone.
+    const top = document.createElement("div");
+    top.className = "day-row";
+    const name = document.createElement("span");
+    name.className = "mast-name";
+    name.textContent = title;
+    top.append(day, name);
     const ghost = document.createElement("div");
     ghost.className = "mast-ghost sk";
-    box.append(ghost, canvas, day, h1);
+    box.append(ghost, canvas, top, h1);
     if (aside) box.append(p);
 
     let over = false, turn = 0, at = 0, moved = 0;

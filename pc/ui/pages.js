@@ -537,7 +537,7 @@
 
   async function homePage(still) {
     const known = everyPlay().length || likes.length || lists.some((l) => l.songs.length) || window.shiny.forYou.chosen().length;
-    const mast = window.shiny.masthead(page, "Escuchar", null, window.shiny.forYou.faces, () => known || !!phone?.last_sync);
+    const mast = window.shiny.masthead(page, "Inicio", null, window.shiny.forYou.faces, () => known || !!phone?.last_sync);
     leave = mast.end;
     const mine = el("div"), rest = el("div"), explore = el("div", "explore");
     explore.append(sectionHead("Explorar", null));
@@ -627,7 +627,7 @@
   /** One of the mixes made for the listener. */
   function madePage(id) {
     const m = window.shiny.forYou.mix(id);
-    if (!m) { page.append(el("p", "note", "Esta mezcla ya cambió: se rehacen cada día. Vuelve a Escuchar para ver las de hoy.")); return; }
+    if (!m) { page.append(el("p", "note", "Esta mezcla ya cambió: se rehacen cada día. Vuelve a Inicio para ver las de hoy.")); return; }
     const h = el("header", "collection");
     const cover = mosaic(m);
     cover.classList.add("cover");
@@ -662,7 +662,7 @@
   const lookFor = (kind, query) => kind === "song" ? invoke("search", { query }) : kind === "video" ? invoke("search_videos", { query }) : invoke("find", { query, kind });
 
   function searchPage(still) {
-    page.append(head("Descubrir", "Busca canciones, artistas, álbumes, vídeos y listas."));
+    page.append(head("Buscar", "Busca canciones, artistas, álbumes, vídeos y listas."));
     const form = el("form", "find-form");
     form.autocomplete = "off";
     const input = el("input");
