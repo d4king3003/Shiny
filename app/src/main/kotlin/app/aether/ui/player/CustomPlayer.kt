@@ -184,6 +184,7 @@ fun NowPlayingCustom(player: DragState, onClose: () -> Unit, menu: (@Composable 
     fun change(next: PlayerLook) = container.settings.setPlayerLook(next.code())
     val lyrics = rememberLyrics(track)
     val queueSheet = rememberDragState()
+    val outputSheet = rememberDragState()
     val lyricsPane = rememberDragState(give = Pull.Give, flick = Pull.Flick)
     val insets = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
     var editing by remember { mutableStateOf(false) }
@@ -240,7 +241,7 @@ fun NowPlayingCustom(player: DragState, onClose: () -> Unit, menu: (@Composable 
                         ),
                 ) {
                     Words(look, track)
-                    CustomFoot(look, state, track, position, liked, playing, lyrics is Load.Ready && lyrics.value != null, onLyrics = { lyricsPane.show() }, onQueue = { queueSheet.show() })
+                    CustomFoot(look, state, track, position, liked, playing, lyrics is Load.Ready && lyrics.value != null, onLyrics = { lyricsPane.show() }, onQueue = { queueSheet.show() }, onOutputs = { outputSheet.show() })
                     if (editing) BasicText(
                         "↕ ARRASTRA PARA SUBIR O BAJAR",
                         style = Type.Label.copy(color = Ink.White.copy(alpha = 0.6f), letterSpacing = 1.5.sp, textAlign = TextAlign.Center),
@@ -261,6 +262,7 @@ fun NowPlayingCustom(player: DragState, onClose: () -> Unit, menu: (@Composable 
                 .graphicsLayer { translationY = (1f - small) * size.height; alpha = small },
         )
         DragSheet(queueSheet) { QueueSheet(state) }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(
@@ -391,6 +393,7 @@ private fun CustomFoot(
     hasLyrics: Boolean,
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
+    onOutputs: () -> Unit,
 ) {
     val container = LocalContainer.current
     val actions = LocalActions.current
@@ -451,6 +454,7 @@ private fun CustomFoot(
         Key(Glyph.Queue, "A continuación", 20.dp) { onQueue() }
         Key(if (state.repeat == RepeatMode.ONE) Glyph.RepeatOne else Glyph.Repeat, "Repetir", 20.dp, on = state.repeat != RepeatMode.OFF) { actions.playback.cycleRepeat() }
     }
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) { OutputLine(onOutputs) }
 }
 
 /** The progress line: a hairline, a thick rounded bar, or a wave that moves while the music plays. */

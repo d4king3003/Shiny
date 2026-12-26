@@ -121,9 +121,12 @@ fun TrackList(tracks: List<Track>, numbered: Boolean = false, playContext: List<
     SleeveList(tracks, playContext, alone, artists, covers = true)
 }
 
-/** A row of cards that bends light at the screen's edges as they pass. */
+/**
+ * A row of cards that bends light at the screen's edges as they pass. [even]: the glass only bends them, never
+ * makes one look bigger than the others (the recommendations' carousel).
+ */
 @Composable
-fun CardRow(items: List<MediaEntity>, wide: Boolean = false, drift: Boolean = false) {
+fun CardRow(items: List<MediaEntity>, wide: Boolean = false, drift: Boolean = false, even: Boolean = false) {
     val roomsHidden = app.aether.ui.LocalRoomsHidden.current
     val state = rememberLazyListState()
     // Whether most of the shelf is on the screen: scrolled away, it stands still and asks for nothing.
@@ -177,7 +180,13 @@ fun CardRow(items: List<MediaEntity>, wide: Boolean = false, drift: Boolean = fa
         val folders = items.isNotEmpty() && items.all { it is Playlist }
         LazyRow(
             state = state,
-            modifier = Modifier.fillMaxWidth().then(if (folders) Modifier.gentleEdgeRefraction(state) else Modifier.edgeRefraction(state)),
+            modifier = Modifier.fillMaxWidth().then(
+                when {
+                    even -> Modifier.edgeRefraction(state, pull = 0.3f, liftFraction = 0f)
+                    folders -> Modifier.gentleEdgeRefraction(state)
+                    else -> Modifier.edgeRefraction(state)
+                },
+            ),
             contentPadding = PaddingValues(horizontal = Space.edge, vertical = 22.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

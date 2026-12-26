@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import app.aether.core.designsystem.art.Picture
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -159,9 +160,21 @@ fun TrackCard(track: Track, onClick: () -> Unit, modifier: Modifier = Modifier, 
             sizeHintPx = 480,
         )
         Spacer(Modifier.height(10.dp))
-        Txt(track.title, Type.TitleSmall, maxLines = 2, align = TextAlign.Center)
-        Txt(track.artistLine, Type.Meta, color = Ink.Grey, maxLines = 1, align = TextAlign.Center)
+        CardWords {
+            Txt(track.title, Type.TitleSmall, maxLines = 2, align = TextAlign.Center)
+            Txt(track.artistLine, Type.Meta, color = Ink.Grey, maxLines = 1, align = TextAlign.Center)
+        }
     }
+}
+
+/**
+ * A card's name and who made it, always given the room of a two-line name: every card of a row stands the same
+ * height, so a row doesn't grow and shrink (and push what's above it) as cards with longer names pass.
+ */
+@Composable
+private fun CardWords(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val room = with(androidx.compose.ui.platform.LocalDensity.current) { (Type.TitleSmall.lineHeight * 2).toDp() + Type.Meta.lineHeight.toDp() }
+    Column(Modifier.fillMaxWidth().heightIn(min = room), horizontalAlignment = Alignment.CenterHorizontally, content = content)
 }
 
 @Composable
@@ -169,8 +182,10 @@ private fun CoverCard(title: String, line: String?, artwork: Artwork, onClick: (
     GlassCard(artwork, onClick, modifier.width(width)) {
         art(Modifier.fillMaxWidth().aspectRatio(1f).clip(Corners.Medium))
         Spacer(Modifier.height(10.dp))
-        Txt(title, Type.TitleSmall, maxLines = 2, align = TextAlign.Center)
-        if (!line.isNullOrBlank()) Txt(line, Type.Meta, color = Ink.Grey, maxLines = 1, align = TextAlign.Center)
+        CardWords {
+            Txt(title, Type.TitleSmall, maxLines = 2, align = TextAlign.Center)
+            if (!line.isNullOrBlank()) Txt(line, Type.Meta, color = Ink.Grey, maxLines = 1, align = TextAlign.Center)
+        }
     }
 }
 

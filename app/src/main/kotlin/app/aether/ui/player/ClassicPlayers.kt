@@ -89,6 +89,7 @@ private fun ClassicFrame(
     val liked by container.library.isLiked(track.id).collectAsStateWithLifecycle(false)
     val lyrics = rememberLyrics(track)
     val queueSheet = rememberDragState()
+    val outputSheet = rememberDragState()
     val lyricsPane = rememberDragState(give = Pull.Give, flick = Pull.Flick)
     val insets = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
     BackHandler(enabled = lyricsPane.visible) { lyricsPane.hide() }
@@ -108,9 +109,10 @@ private fun ClassicFrame(
             }
             content(track, state, position)
             Spacer(Modifier.height(14.dp))
-            PlayerFoot(state, track, position, liked, lyrics is Load.Ready && lyrics.value != null, onLyrics = { lyricsPane.show() }, onQueue = { queueSheet.show() })
+            PlayerFoot(state, track, position, liked, lyrics is Load.Ready && lyrics.value != null, onLyrics = { lyricsPane.show() }, onQueue = { queueSheet.show() }, onOutputs = { outputSheet.show() })
         }
         DragSheet(queueSheet) { QueueSheet(state) }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(

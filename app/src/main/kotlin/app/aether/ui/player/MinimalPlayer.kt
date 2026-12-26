@@ -99,6 +99,7 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
     val liked by container.library.isLiked(track.id).collectAsStateWithLifecycle(false)
     val lyrics = rememberLyrics(track)
     val queueSheet = rememberDragState()
+    val outputSheet = rememberDragState()
     val lyricsPane = rememberDragState(give = app.aether.core.designsystem.component.Pull.Give, flick = app.aether.core.designsystem.component.Pull.Flick)
     val insets = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
     val (name, aside) = remember(track.title) { splitTitle(track.title) }
@@ -308,9 +309,10 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
                 LitKey(Glyph.Queue, "A continuación", lit = pane == 2) { pane = if (pane == 2) 0 else 2 }
             }
             Spacer(Modifier.height(6.dp))
-            BasicText("Este teléfono", style = Sans.copy(fontSize = 14.sp, color = Color.White.copy(alpha = 0.6f)))
+            OutputLine({ outputSheet.show() })
         }
         DragSheet(queueSheet) { QueueSheet(state) }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(
@@ -334,6 +336,7 @@ internal fun PlayerFoot(
     hasLyrics: Boolean,
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
+    onOutputs: () -> Unit,
 ) {
     val container = LocalContainer.current
     val actions = LocalActions.current
@@ -396,6 +399,7 @@ internal fun PlayerFoot(
         Key(Glyph.Queue, "A continuación", 20.dp) { onQueue() }
         Key(if (state.repeat == RepeatMode.ONE) Glyph.RepeatOne else Glyph.Repeat, "Repetir", 20.dp, on = state.repeat != RepeatMode.OFF) { actions.playback.cycleRepeat() }
     }
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) { OutputLine(onOutputs) }
     }
 }
 

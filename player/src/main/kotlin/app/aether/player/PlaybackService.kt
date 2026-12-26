@@ -247,6 +247,9 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch { env.djAutomix.collect { djPlans.clear(); crossfader.shapesChanged() } }
         scope.launch { env.lateCopies.collect(::carryOver) }
+        // «Dónde suena»: the output the listener picked, for both players; gone, it's the phone's own choice again.
+        scope.launch { OutputChoice.chosen.collect { id -> sendTo(player, id); helperPlayer?.let { sendTo(it, id) } } }
+        getSystemService(android.media.AudioManager::class.java)?.registerAudioDeviceCallback(outputsWatch, android.os.Handler(mainLooper))
         scope.launch { restore() }
         scope.launch { countPlays() }
     }
@@ -357,6 +360,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(outputsWatch)
         if (Build.VERSION.SDK_INT >= 34) (bitPerfect as? BitPerfect)?.stop()
         saveNow()
         crossfader.release()
@@ -380,7 +384,24 @@ class PlaybackService : MediaLibraryService() {
         .setMediaSourceFactory(ChosenSources(this, env, DefaultMediaSourceFactory(audio)))
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-        .build()).also { helperPlayer = it; loudness(it, boost) }
+        .build()).also { helperPlayer = it; loudness(it, boost); sendTo(it, OutputChoice.chosen.value) }
+
+    /** The music to the output with this id (null: wherever the phone sends it). One that isn't there is let go. */
+    private fun sendTo(to: ExoPlayer, id: Int?) {
+        val device = id?.let { want ->
+            getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.id == want }
+        }
+        if (id != null && device == null) { OutputChoice.choose(null); return }
+        runCatching { to.setPreferredAudioDevice(device) }
+    }
+
+    /** The chosen output unplugged or out of reach: the music goes where the phone sends it. */
+    private val outputsWatch = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>) {
+            val chosen = OutputChoice.chosen.value ?: return
+            if (removedDevices.any { it.id == chosen }) OutputChoice.choose(null)
+        }
+    }
 
     /** Automix DJ's plans, by "from>to", once both songs are measured. */
     private val djPlans = HashMap<String, app.aether.mix.Transition>()

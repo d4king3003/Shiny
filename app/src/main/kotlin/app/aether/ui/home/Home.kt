@@ -21,6 +21,17 @@ import kotlinx.coroutines.delay
 import app.aether.core.designsystem.art.Pictures
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import app.aether.core.designsystem.component.quietClick
 import app.aether.ui.common.rememberPageListState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -216,7 +227,8 @@ fun HomeScreen() {
     // back with only its first few sections and never asked for the rest.)
     var more by remember(key) { mutableStateOf(container.catalog.peek<HomeMore>("$key:more")) }
     val recent by container.library.recent(12).collectAsStateWithLifecycle(emptyList())
-    val picks = rememberPicks()
+    val picksNow = rememberPicks()
+    val picks = picksNow.songs
     val playlists by container.library.playlistsWithPreview().collectAsStateWithLifecycle(emptyList())
 
     val feed = (load as? Load.Ready<Feed>)?.value
@@ -279,7 +291,8 @@ fun HomeScreen() {
         item(key = "masthead") {
             Masthead(Modifier.separate(), onScreen = { list.firstVisibleItemIndex == 0 }, scrolling = { touching || list.isScrollInProgress }) {
                 val shown = picks
-                if (load is Load.Ready && !shown.isNullOrEmpty()) SectionBlock(FeedSection("Recomendaciones", shown, strapline = "Para ti, aún sin escuchar", style = SectionStyle.CAROUSEL), topSpace = 0.dp, drift = true)
+                // Shown from the start: while the first ones come, their bones.
+                if (load is Load.Ready && (shown == null || shown.isNotEmpty())) PicksBlock(picksNow)
             }
         }
         // Every row keeps its place in the list even while it's empty (the library's rows arrive a
@@ -619,35 +632,196 @@ private suspend fun stillFor(ms: Long, still: () -> Boolean) {
  * most played songs (and the last few), leaving out everything in your history and keeping to two per artist.
  * Made once per launch and kept with the catalogue, so coming back to Listen doesn't ask again.
  */
-@Composable
-private fun rememberPicks(): List<Track>? {
-    val container = app.aether.ui.common.LocalContainer.current
-    val cached = remember { container.catalog.peek<List<Track>>(PicksKey) }
-    val found by androidx.compose.runtime.produceState(cached) {
-        if (cached != null) return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val history = container.library.history(500).first()
-                if (history.isEmpty()) return@runCatching emptyList<Track>()
-                val heard = history.map { it.track.id.value }.toSet()
-                val most = history.groupingBy { it.track.id.value }.eachCount().entries.sortedByDescending { it.value }
-                    .mapNotNull { e -> history.firstOrNull { it.track.id.value == e.key }?.track }
-                val seeds = (most.take(12).shuffled().take(5) + history.take(3).map { it.track }).distinctBy { it.id.value }
-                val out = LinkedHashMap<String, Track>()
-                val perArtist = HashMap<String, Int>()
-                for (seed in seeds) {
-                    val source = container.sources.of(seed.id) ?: container.sources.primary
-                    val radio = (source.upNext(seed) as? app.aether.core.model.Outcome.Ok)?.value?.tracks.orEmpty()
-                    radio.filter { it.available && it.id.value !in heard }.forEach { t ->
-                        val artist = t.artists.firstOrNull()?.name.orEmpty().lowercase()
-                        if (out.size < 30 && (perArtist[artist] ?: 0) < 2 && out.putIfAbsent(t.id.value, t) == null) perArtist[artist] = (perArtist[artist] ?: 0) + 1
-                    }
-                }
-                out.values.shuffled().take(15)
-            }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) container.catalog.put(PicksKey, it) }
-        }
-    }
-    return found
+/** «Recomendaciones» as shown now; [busy] while «Buscar otras canciones» looks for the next ones. */
+@androidx.compose.runtime.Stable
+internal class Picks {
+    var songs by mutableStateOf<List<Track>?>(null)
+    var busy by mutableStateOf(false)
+    var note by mutableStateOf<String?>(null)
+    var round by mutableIntStateOf(0)
+    var again: () -> Unit = {}
 }
 
+@Composable
+private fun rememberPicks(): Picks {
+    val container = app.aether.ui.common.LocalContainer.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val picks = remember { Picks().apply { songs = container.catalog.peek<List<Track>>(PicksKey) } }
+    // Every song offered so far in this run: «Buscar otras canciones» never brings one back.
+    fun shown(): Set<String> = container.catalog.peek<Set<String>>(PicksShownKey).orEmpty()
+    fun keep(found: List<Track>) {
+        container.catalog.put(PicksKey, found)
+        container.catalog.put(PicksShownKey, (shown() + found.map { it.id.value }).toList().takeLast(400).toSet())
+    }
+    suspend fun find(wider: Boolean): List<Track> = withContext(Dispatchers.IO) {
+        runCatching {
+            val history = container.library.history(500).first()
+            val heard = history.map { it.track.id.value }.toSet()
+            val avoid = heard + shown()
+            val most = history.groupingBy { it.track.id.value }.eachCount().entries.sortedByDescending { it.value }
+                .mapNotNull { e -> history.firstOrNull { it.track.id.value == e.key }?.track }
+            // The artists chosen on the first visit: their best songs are seeds from the start, before anything is played.
+            val starting = container.settings.startingArtists.value.take(5).mapNotNull { (_, id, _) ->
+                val artistId = app.aether.core.model.MediaId(id)
+                val source = container.sources.of(artistId) ?: container.sources.primary
+                (source.artist(artistId) as? app.aether.core.model.Outcome.Ok)?.value?.topTracks?.filter { it.available }?.takeIf { it.isNotEmpty() }
+            }
+            val fromStart = starting.flatMap { it.shuffled().take(if (history.size < 30) 2 else 1) }
+            if (history.isEmpty() && fromStart.isEmpty()) return@runCatching emptyList<Track>()
+            // Asked again, the seeds come from further down what you play, so the radios differ: still your kind.
+            val own = if (wider) most.take(40).shuffled().take(6) + history.shuffled().take(2).map { it.track }
+            else most.take(12).shuffled().take(5) + history.take(3).map { it.track }
+            val seeds = (own + fromStart).distinctBy { it.id.value }.shuffled().take(10)
+            val out = LinkedHashMap<String, Track>()
+            val perArtist = HashMap<String, Int>()
+            fun offer(t: Track) {
+                val artist = t.artists.firstOrNull()?.name.orEmpty().lowercase()
+                if (t.available && t.id.value !in avoid && out.size < 30 && (perArtist[artist] ?: 0) < 2 && out.putIfAbsent(t.id.value, t) == null) perArtist[artist] = (perArtist[artist] ?: 0) + 1
+            }
+            for (seed in seeds) {
+                val source = container.sources.of(seed.id) ?: container.sources.primary
+                val radio = (source.upNext(seed) as? app.aether.core.model.Outcome.Ok)?.value?.tracks.orEmpty()
+                radio.shuffled().forEach(::offer)
+            }
+            // Someone new, with few radios to go on: the chosen artists' own songs fill what's left.
+            if (out.size < 15) starting.flatMap { it.shuffled() }.shuffled().forEach(::offer)
+            out.values.shuffled().take(15)
+        }.getOrDefault(emptyList())
+    }
+    // Asked as soon as Home opens (the bones show meanwhile), and again once the first visit's artists are chosen.
+    val starting by container.settings.startingArtists.collectAsStateWithLifecycle()
+    LaunchedEffect(starting) {
+        if (!picks.songs.isNullOrEmpty()) return@LaunchedEffect
+        picks.songs = null
+        val found = find(wider = false)
+        if (found.isNotEmpty()) keep(found)
+        picks.songs = found
+    }
+    picks.again = again@{
+        if (picks.busy) return@again
+        picks.busy = true
+        picks.note = null
+        scope.launch {
+            // The bones stay a moment even when the songs come at once, so the change is seen.
+            val found = kotlinx.coroutines.coroutineScope {
+                val wait = async { kotlinx.coroutines.delay(900) }
+                find(wider = true).also { wait.await() }
+            }
+            if (found.size >= 6) {
+                keep(found)
+                picks.songs = found
+                picks.round++
+            } else picks.note = "No encontré otras ahora; prueba en un rato"
+            picks.busy = false
+        }
+    }
+    return picks
+}
+
+/**
+ * «Recomendaciones», then its songs (or their bones while they come). The title itself looks for other songs when
+ * touched: «Buscar otras canciones» comes up under it as it's pressed, turns while they come, and goes again a few
+ * seconds after.
+ */
+@Composable
+private fun PicksBlock(picks: Picks) {
+    val haptics = app.aether.core.designsystem.component.LocalHaptics.current
+    val songs = picks.songs
+    var hint by remember { mutableStateOf(false) }
+    var pressedAt by remember { mutableLongStateOf(0L) }
+    // Seen for three and a half seconds from the touch, and for as long as the search takes.
+    LaunchedEffect(pressedAt, picks.busy) {
+        if (pressedAt == 0L || picks.busy) return@LaunchedEffect
+        val left = 3_500L - (android.os.SystemClock.uptimeMillis() - pressedAt)
+        if (left > 0) kotlinx.coroutines.delay(left)
+        hint = false
+    }
+    fun ask() {
+        haptics.tick()
+        hint = true
+        pressedAt = android.os.SystemClock.uptimeMillis()
+        picks.again()
+    }
+    Column(Modifier.separate().fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val held by press.collectIsPressedAsState()
+        val sink by androidx.compose.animation.core.animateFloatAsState(if (held) 0.96f else 1f, tween(160), label = "sink")
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.edge)
+                .graphicsLayer { scaleX = sink; scaleY = sink }
+                .semantics { role = androidx.compose.ui.semantics.Role.Button; contentDescription = "Recomendaciones. Toca para buscar otras canciones" }
+                .clickable(interactionSource = press, indication = null) { ask() },
+            contentAlignment = Alignment.Center,
+        ) { Txt("Recomendaciones", Type.Display, align = androidx.compose.ui.text.style.TextAlign.Center) }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = hint || picks.busy,
+            enter = androidx.compose.animation.fadeIn(tween(260)) + androidx.compose.animation.expandVertically(tween(300)) + androidx.compose.animation.slideInVertically(tween(300)) { -it / 2 },
+            exit = androidx.compose.animation.fadeOut(tween(260)) + androidx.compose.animation.shrinkVertically(tween(320)),
+        ) {
+            val spin = remember { Animatable(0f) }
+            LaunchedEffect(picks.busy) {
+                if (!picks.busy) { spin.animateTo(kotlin.math.ceil(spin.value / 360f) * 360f, tween(300)); return@LaunchedEffect }
+                while (true) spin.animateTo(spin.value + 360f, tween(800, easing = androidx.compose.animation.core.LinearEasing))
+            }
+            Row(
+                Modifier
+                    .padding(top = 8.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                    .quietClick { ask() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                app.aether.core.designsystem.component.Icon(
+                    app.aether.core.designsystem.component.Glyph.Refresh,
+                    Modifier.graphicsLayer { rotationZ = spin.value },
+                    size = 13.dp,
+                    color = Ink.White.copy(alpha = 0.75f),
+                    weight = 1.8f,
+                )
+                Spacer(Modifier.width(6.dp))
+                Txt("Buscar otras canciones", Type.LabelLarge, upper = true, color = Ink.White.copy(alpha = 0.75f))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        androidx.compose.animation.Crossfade(picks.busy || songs == null, animationSpec = tween(320), label = "picks") { waiting ->
+            if (waiting) PicksBones()
+            else key(picks.round) {
+                // The new ones come in rising a little, as they do on the computer.
+                val rise = remember { Animatable(if (picks.round == 0) 0f else 1f) }
+                LaunchedEffect(Unit) { rise.animateTo(0f, tween(520, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                Box(Modifier.graphicsLayer { translationY = rise.value * 24.dp.toPx(); alpha = 1f - rise.value }) {
+                    app.aether.ui.common.CardRow(songs.orEmpty(), drift = true, even = true)
+                }
+            }
+        }
+        picks.note?.let {
+            Txt(it, Type.Meta, color = Ink.Grey, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        }
+    }
+}
+
+/** The carousel's covers while the next songs come: the same glass cards, swept by one light. */
+@Composable
+private fun PicksBones() {
+    app.aether.core.designsystem.component.Skeleton(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = Space.edge, top = 22.dp, bottom = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            repeat(3) {
+                Column {
+                    app.aether.core.designsystem.component.Bone(Modifier.size(150.dp), corner = 18.dp)
+                    Spacer(Modifier.height(12.dp))
+                    app.aether.core.designsystem.component.Bone(Modifier.width(112.dp).height(13.dp), corner = 4.dp)
+                    Spacer(Modifier.height(8.dp))
+                    app.aether.core.designsystem.component.Bone(Modifier.width(78.dp).height(11.dp), corner = 4.dp)
+                }
+            }
+        }
+    }
+}
+
+private const val PicksShownKey = "home:picks:shown"
 private const val PicksKey = "home:picks"

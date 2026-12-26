@@ -192,6 +192,7 @@ fun NowPlaying(player: DragState, onClose: () -> Unit, menu: (@Composable () -> 
     val treatmentIndex by container.settings.artwork.collectAsStateWithLifecycle()
     val treatment = ArtTreatment.Cycle[treatmentIndex.mod(ArtTreatment.Cycle.size)]
     val queueSheet = rememberDragState()
+    val outputSheet = rememberDragState()
     val lyricsPane = rememberDragState(give = Pull.Give, flick = Pull.Flick)
     val songVideo by container.settings.songVideo.collectAsStateWithLifecycle()
     // One key, kept: on, a music video plays as itself; off, just the cover.
@@ -302,6 +303,14 @@ fun NowPlaying(player: DragState, onClose: () -> Unit, menu: (@Composable () -> 
                         backdrop = null,
                     )
                 }
+                // «Dónde suena», beside the film's key.
+                GlassCircle(
+                    Glyph.Speaker,
+                    "Dónde suena",
+                    { haptics.tick(); outputSheet.show() },
+                    Modifier.at(stage.output).graphicsLayer { alpha = ((player.value - 0.86f) / 0.14f).coerceIn(0f, 1f) },
+                    backdrop = null,
+                )
                 ClockDial(
                     position = container.playback.position.collectAsStateWithLifecycle(),
                     durationMs = state.durationMs,
@@ -326,6 +335,7 @@ fun NowPlaying(player: DragState, onClose: () -> Unit, menu: (@Composable () -> 
                 GlassCircle(Glyph.Previous, "Anterior", { haptics.strong(); actions.playback.previous() }, Modifier.at(stage.previous), size = stage.key, iconSize = 19.dp, backdrop = null)
                 GlassCircle(Glyph.Next, "Siguiente", { haptics.strong(); actions.playback.next() }, Modifier.at(stage.next), size = stage.key, iconSize = 19.dp, backdrop = null)
                 DragSheet(queueSheet) { QueueSheet(state) }
+                DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
                 menu?.invoke()
               }
                 // The words, full screen over everything; they follow the finger down to go.
@@ -357,7 +367,8 @@ private class Stage(w: Dp, h: Dp, top: Dp, bottom: Dp) {
     private val edge = Space.edge
     val close = Spot(edge, top + 6.dp, 44.dp, 44.dp)
     val film = Spot(w - edge - 44.dp, top + 6.dp, 44.dp, 44.dp)
-    val heading = Spot(edge + 56.dp, top + 2.dp, w - (edge + 56.dp) * 2, 52.dp)
+    val output = Spot(w - edge - 44.dp - 52.dp, top + 6.dp, 44.dp, 44.dp)
+    val heading = Spot(edge + 108.dp, top + 2.dp, w - (edge + 108.dp) * 2, 52.dp)
     val grabber = Spot(w / 2 - 36.dp, top + 2.dp, 72.dp, 16.dp)
     private val radius = minOf((w - edge * 2) / 2, h * 0.2f)
     val dial = Spot(w / 2 - radius - 14.dp, h - bottom - radius - 20.dp, (radius + 14.dp) * 2, radius + 20.dp)

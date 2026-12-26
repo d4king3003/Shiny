@@ -25,7 +25,7 @@ import app.aether.core.designsystem.theme.Ink
  * hairline marks, its Fill for play, pause, skip and a liked heart: one family, drawn by one hand);
  * the rooms' own marks on the tab bar (Listen, Discover, Library) and the gear stay AETHER's.
  */
-enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash, Qr }
+enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash, Qr, Refresh, Speaker, Spark }
 
 @Composable
 fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = Ink.White, weight: Float = 1.4f) {
@@ -170,6 +170,28 @@ fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: C
                     drawRoundRect(color, p(x, y), Size(3.5f * u, 3.5f * u), block)
                 }
             }
+            Glyph.Refresh -> {
+                // Two arcs chasing each other round: again.
+                drawArc(color, -60f, 150f, false, p(4.5f, 4.5f), Size(15f * u, 15f * u), style = stroke)
+                drawArc(color, 120f, 150f, false, p(4.5f, 4.5f), Size(15f * u, 15f * u), style = stroke)
+                drawPath(path { moveTo(19.6f * u, 3.6f * u); lineTo(19.6f * u, 8.2f * u); lineTo(15f * u, 8.2f * u) }, color, style = stroke)
+                drawPath(path { moveTo(4.4f * u, 20.4f * u); lineTo(4.4f * u, 15.8f * u); lineTo(9f * u, 15.8f * u) }, color, style = stroke)
+            }
+            Glyph.Speaker -> {
+                // A speaker's box: its small cone above, its big one below.
+                drawRoundRect(color, p(5.5f, 2.5f), Size(13f * u, 19f * u), androidx.compose.ui.geometry.CornerRadius(3f * u), style = stroke)
+                drawCircle(color, 1.4f * u, p(12f, 7f))
+                drawCircle(color, 3.6f * u, p(12f, 15f), style = stroke)
+            }
+            Glyph.Spark -> drawPath(path {
+                // A four-pointed star: whatever the phone chooses.
+                moveTo(12f * u, 2.5f * u)
+                quadraticTo(13f * u, 11f * u, 21.5f * u, 12f * u)
+                quadraticTo(13f * u, 13f * u, 12f * u, 21.5f * u)
+                quadraticTo(11f * u, 13f * u, 2.5f * u, 12f * u)
+                quadraticTo(11f * u, 11f * u, 12f * u, 2.5f * u)
+                close()
+            }, color)
             Glyph.Trash -> {
                 drawRoundRect(color, p(4f, 5f), Size(16f * u, 2.2f * u), androidx.compose.ui.geometry.CornerRadius(1f * u))
                 drawRoundRect(color, p(9.5f, 2.8f), Size(5f * u, 2.6f * u), androidx.compose.ui.geometry.CornerRadius(1f * u))
