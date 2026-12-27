@@ -85,7 +85,9 @@ internal object ReleaseNotes {
         val paragraphs = notes.replace("\r", "").split(Regex("\n\\s*\n")).map { p -> p.lines().joinToString(" ") { it.trim() }.trim() }
         val summary = paragraphs.firstOrNull { it.startsWith("**AETHER", ignoreCase = true) }?.let(::plain)?.takeIf { it.isNotBlank() }
         val sections = LinkedHashMap<String, MutableList<String>>()
+        // A "###" part belongs to the "##" above it: "teléfono (android) / lossless y hi-res".
         var section = ""
+        var top = ""
         var bullet: StringBuilder? = null
         fun close() {
             bullet?.let { sections.getOrPut(section) { mutableListOf() } += it.toString() }
@@ -96,7 +98,9 @@ internal object ReleaseNotes {
             when {
                 line.startsWith("#") -> {
                     close()
-                    section = line.trimStart('#').trim().lowercase()
+                    val name = line.trimStart('#').trim().lowercase()
+                    if (line.takeWhile { it == '#' }.length <= 2) { top = name; section = name }
+                    else section = if (top.isEmpty()) name else "$top / $name"
                 }
                 line.trimStart().startsWith("- ") || line.trimStart().startsWith("* ") -> {
                     close()
