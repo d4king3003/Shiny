@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +56,7 @@ import app.aether.ui.placedWhile
  * for their name, in white. The cover is all there, square; the page's black starts where it ends.
  */
 @Composable
-fun AlbumHero(page: AlbumPage, onArtist: (() -> Unit)?) {
+fun AlbumHero(page: AlbumPage, onArtist: (() -> Unit)?, quality: String? = null, onQualitySettings: (() -> Unit)? = null) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val consent by container.settings.artistArt.collectAsStateWithLifecycle()
@@ -107,6 +109,16 @@ fun AlbumHero(page: AlbumPage, onArtist: (() -> Unit)?) {
         }
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             app.aether.core.designsystem.component.FitLine(album.title, Type.name(album.title, Type.Headline), Modifier.fillMaxWidth().padding(horizontal = 28.dp))
+            // What its files are, read from them (Dolby Atmos, Hi-Res, lossless): a label, in white.
+            if (quality != null) {
+                Spacer(Modifier.height(4.dp))
+                // Lossless: the glass mark alone; its numbers wait in the little window a tap opens.
+                if ("Lossless" in quality) Row(Modifier.padding(horizontal = 20.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if ("Dolby Atmos" in quality) { Strapline("Dolby Atmos", color = Color.White); Spacer(Modifier.width(8.dp)) }
+                    app.aether.core.designsystem.component.AlbumQualityPill(quality, onSettings = onQualitySettings)
+                } else Strapline(quality, Modifier.padding(horizontal = 20.dp), color = Color.White)
+                Spacer(Modifier.height(2.dp))
+            }
             val names = album.artists.joinToString(", ") { it.name }
             if (names.isNotEmpty()) {
                 // The same height with or without lettering, so nothing above it moves when it arrives.

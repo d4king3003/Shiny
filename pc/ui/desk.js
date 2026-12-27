@@ -527,11 +527,13 @@
     $("d-lists").classList.toggle("lit", !!mine && !!song);
     $("d-lists").hidden = !song && mine === "all";
     if (!mine) return;
-    const all = [{ id: "likes", title: "Me gusta", songs: window.shiny.likes() }, ...window.shiny.lists()];
+    // Your lossless albums right after your likes, as in the library; shown again once their quality is read.
+    const albums = window.shiny.albums?.(() => { if (mine === "all") lists("all"); }) ?? [];
+    const all = [{ id: "likes", title: "Me gusta", songs: window.shiny.likes() }, ...albums, ...window.shiny.lists()];
     const many = (n) => (n === 1 ? "1 canción" : `${n} canciones`);
     const one = mine !== "all" && all.find((l) => l.id === mine);
     if (one) box.replaceChildren(el("h3", null, one.title), ...(one.songs.length ? one.songs.map((s, i) => row({ art: s.art, title: s.title, line: s.artists }, () => { play(one.songs, i).then(hurry); lists(null); })) : [el("p", null, "Esta lista está vacía.")]));
-    else box.replaceChildren(el("h3", null, "Tus listas"), ...all.map((l) => row({ art: l.songs[0]?.art, title: l.title, line: many(l.songs.length) }, () => lists(l.id))));
+    else box.replaceChildren(el("h3", null, "Tus listas"), ...all.map((l) => row({ art: l.songs.find((s) => s.art)?.art, title: l.title, line: l.tier ? `${l.tier} · ${many(l.songs.length)}` : many(l.songs.length) }, () => lists(l.id))));
     box.scrollTop = 0;
   }
   $("d-lists").addEventListener("click", () => lists(!mine ? "all" : mine !== "all" ? "all" : null));
@@ -975,6 +977,7 @@
 
   function apply(st) {
     if (desk.hidden) return;
+    window.ShinyQuality?.desk?.(st);
     base = { pos: st.position_ms, at: performance.now(), playing: st.playing && !st.loading, dur: st.duration_ms };
     queue = st.queue;
     at = st.index ?? -1;

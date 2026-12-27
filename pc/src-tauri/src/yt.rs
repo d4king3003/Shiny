@@ -45,6 +45,10 @@ pub struct Song {
     /// "Hi-Res" or "Lossless", for your own files whose codec keeps every bit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality: Option<String>,
+    /// Your own file's album artist, when its tags name one: a file may credit only its guest
+    /// ("JHAYCO") and the album to the star ("Bad Bunny"). Used to recognise it, never shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub album_artist: Option<String>,
 }
 
 #[derive(Clone)]
@@ -447,5 +451,6 @@ pub fn song_of(r: &Value) -> Option<Song> {
         album_id,
         explicit: explicit(r),
         quality: None,
+        album_artist: None,
     })
 }

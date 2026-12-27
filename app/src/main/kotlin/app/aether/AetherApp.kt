@@ -125,6 +125,14 @@ class Container(app: Application) {
     /** Whether the phone can reach the internet now. */
     val online = Online(app)
 
+    /** The most the network the phone is on may carry: the listener's cap for mobile data or for Wi-Fi. */
+    fun qualityCap(): app.aether.core.model.QualityCap =
+        if (online.cellular.value) settings.capMobile.value else settings.capWifi.value
+
+    init {
+        sources.cap = ::qualityCap
+    }
+
     /** The mobile data offered when the Wi-Fi has no internet, and the way back to the Wi-Fi once it has. */
     val network by lazy { NetworkChoice(app, http) }
 
@@ -337,6 +345,8 @@ class AetherApp : Application(), PlaybackEnvironment, SingletonImageLoader.Facto
         container.sources.stream(id, container.settings.efficient.value, purpose, track)
     override fun invalidate(id: MediaId) = container.sources.invalidate(id)
     override fun keptFile(id: MediaId): android.net.Uri? = container.downloads.keptFile(id)
+    override suspend fun phoneCopy(id: MediaId, track: Track?): Stream? = container.sources.phoneCopy(id, track)
+    override fun keptReplaced(id: MediaId) = container.downloads.forget(id)
     override fun knownTrack(id: MediaId): Track? = container.downloads.entries.value[id]?.track?.takeIf { it.title.isNotBlank() }
     override val queueStore: QueueStore get() = container.queueStore
     override val recorder: PlayRecorder get() = container.library
@@ -354,6 +364,10 @@ class AetherApp : Application(), PlaybackEnvironment, SingletonImageLoader.Facto
     override val transitionsChanged: kotlinx.coroutines.flow.Flow<Unit> get() = merge(container.transitions.changed, container.unmixedPairs.drop(1).map { })
     override fun unmixed(from: MediaId, to: MediaId): Boolean = "${from.value}>${to.value}" in container.unmixedPairs.value
     override val djAutomix: StateFlow<Boolean> get() = container.settings.djAutomix
+    override val stereoWidth: StateFlow<Float> by lazy {
+        container.settings.stereoWidth
+            .let { steps -> kotlinx.coroutines.flow.MutableStateFlow(steps.value / 3f).also { out -> container.scope.launch { steps.collect { out.value = it / 3f } } } }
+    }
     override fun analysisOf(id: MediaId): app.aether.mix.SongAnalysis? = container.analysis.known.value[id.value]
     override fun wantAnalysis(tracks: List<Track>) = container.analysis.want(tracks)
 

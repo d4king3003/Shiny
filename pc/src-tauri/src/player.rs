@@ -26,6 +26,10 @@ pub struct Status {
     pub passage_ms: u64,
     /// What the playing song's file holds (codec, bits, rate), once it's open.
     pub quality: Option<crate::audio::Quality>,
+    /// Your own lossless file that plays in the song's place, when one is its very recording: its name.
+    pub from_file: Option<String>,
+    /// How much wider the stereo is made, 0 (off: the sound as it came) to 1.
+    pub width: f32,
 }
 
 /// A transition chosen by hand in the editor, between two songs.
@@ -93,6 +97,12 @@ pub struct Player {
     qualities: Arc<Mutex<HashMap<String, crate::audio::Quality>>>,
     /// The device chosen to play on (none: the computer's own), and the one sound goes out by now.
     output: Arc<Mutex<(Option<String>, String)>>,
+    /// Your own files: one that is a song's very recording, in lossless, plays in its place.
+    local: Arc<crate::local::Local>,
+    /// The file each song plays from instead, by the song's id.
+    copies: Arc<Mutex<HashMap<String, String>>>,
+    /// The most a song may play at from your files: 0 the song as it is, 1 Lossless, 2 Hi-Res.
+    cap: Arc<std::sync::atomic::AtomicU8>,
 }
 
 /// Where sound can go out: the devices, the one chosen (none: the computer's own) and the one in use.
@@ -104,7 +114,7 @@ pub struct Outputs {
 }
 
 impl Player {
-    pub fn new(yt: Arc<YouTube>) -> Self {
+    pub fn new(yt: Arc<YouTube>, local: Arc<crate::local::Local>) -> Self {
         let (tx, rx) = mpsc::channel();
         let player = Player {
             shared: Arc::new(Mutex::new(Shared {
@@ -120,6 +130,8 @@ impl Player {
                     repeat: false,
                     passage_ms: 0,
                     quality: None,
+                    from_file: None,
+                    width: 0.0,
                 },
                 play: 0,
                 loaded: false,
@@ -138,6 +150,9 @@ impl Player {
             customs: Arc::new(Mutex::new(HashMap::new())),
             qualities: Arc::new(Mutex::new(HashMap::new())),
             output: Arc::new(Mutex::new((None, String::new()))),
+            local,
+            copies: Arc::new(Mutex::new(HashMap::new())),
+            cap: Arc::new(std::sync::atomic::AtomicU8::new(2)),
         };
         let me = player.clone();
         std::thread::Builder::new().name("shiny-audio".into()).spawn(move || sound(rx, me)).expect("hilo de audio");
@@ -275,8 +290,9 @@ impl Player {
             fade_ok |= self.custom(&cur, &song.id).is_some();
         }
         let me = self.clone();
+        let from = self.source_of(&song);
         tauri::async_runtime::spawn(async move {
-            match crate::local::audio(&me.yt, &song.id).await {
+            match crate::local::audio(&me.yt, &from).await {
                 Ok((bytes, length)) => {
                     note(&format!("ready {play} -> #{index} {} ({} bytes)", song.title, bytes.len()));
                     let _ = me.tx.send(Cmd::Ready(play, index, song.id.clone(), bytes, length, fade_ok));
@@ -319,8 +335,40 @@ impl Player {
         let mut st = self.shared.lock().unwrap().status.clone();
         if let Some(song) = st.index.and_then(|i| st.queue.get(i)) {
             st.quality = self.qualities.lock().unwrap().get(&song.id).cloned();
+            st.from_file = self.copies.lock().unwrap().get(&song.id).map(|f| {
+                std::path::Path::new(f.strip_prefix("file:").unwrap_or(f)).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+            });
         }
+        st.width = self.mix.lock().unwrap().width;
         st
+    }
+
+    /// The most a song may play at from your files: 0 the song as it is, 1 Lossless, 2 Hi-Res.
+    pub fn set_cap(&self, cap: u8) {
+        self.cap.store(cap.min(2), Ordering::Relaxed);
+    }
+
+    /// Stereo widening, 0 (off) to 1.
+    pub fn set_width(&self, width: f32) {
+        self.mix.lock().unwrap().width = width.clamp(0.0, 1.0);
+    }
+
+    /// What [song] plays from: your own lossless file when one is its very recording (found at once, on
+    /// this computer, so the song starts from it), else the song itself.
+    fn source_of(&self, song: &Song) -> String {
+        let cap = self.cap.load(Ordering::Relaxed);
+        let files = if cap == 0 { Vec::new() } else { self.local.songs() };
+        match crate::matcher::best_copy(song, &files, cap >= 2) {
+            Some(file) => {
+                note(&format!("copy {} -> {}", song.id, file.id));
+                self.copies.lock().unwrap().insert(song.id.clone(), file.id.clone());
+                file.id.clone()
+            }
+            None => {
+                self.copies.lock().unwrap().remove(&song.id);
+                song.id.clone()
+            }
+        }
     }
 
     fn keep_quality(&self, id: &str, q: crate::audio::Quality) {
@@ -366,8 +414,9 @@ impl Player {
         let _ = self.tx.send(Cmd::Stop);
         note(&format!("start {play} #{index} {} ({})", song.title, song.id));
         let me = self.clone();
+        let from = self.source_of(&song);
         tauri::async_runtime::spawn(async move {
-            match crate::local::audio(&me.yt, &song.id).await {
+            match crate::local::audio(&me.yt, &from).await {
                 Ok((bytes, length)) => {
                     if me.shared.lock().unwrap().play != play {
                         return;

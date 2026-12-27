@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn matches() {
-        let song = |t: &str, a: &str, ms| Song { id: t.into(), title: t.into(), artists: a.into(), album: None, duration_ms: Some(ms), art: None, artist_id: None, album_id: None, explicit: false, quality: None };
+        let song = |t: &str, a: &str, ms| Song { id: t.into(), title: t.into(), artists: a.into(), album: None, duration_ms: Some(ms), art: None, artist_id: None, album_id: None, explicit: false, quality: None, album_artist: None };
         let w = Wanted { title: "Tití Me Preguntó".into(), artist: "Bad Bunny".into(), ms: Some(243_000) };
         let got = best(&w, vec![song("Titi Me Pregunto (En Vivo)", "Bad Bunny", 243_000), song("Tití Me Preguntó", "Bad Bunny", 244_000), song("Otra", "Bad Bunny", 243_000)]).unwrap();
         assert_eq!(got.duration_ms, Some(244_000));

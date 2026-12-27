@@ -118,4 +118,45 @@ interface PhoneLibrary {
 
     /** Looks at the phone again. It also watches for itself once it has been asked once. */
     fun refresh()
+
+    /** What [track]'s file really is, read from its own header; null when it isn't one of these songs or can't be read. */
+    suspend fun fileFormat(track: Track): FileFormat? = null
+}
+
+/** A file's audio as its header says: measured from the file, never from its name. */
+data class FileFormat(
+    val codec: String,
+    val sampleRateHz: Int?,
+    /** The samples' depth, for lossless files that say it. */
+    val bitDepth: Int?,
+    val channels: Int?,
+    val lossless: Boolean,
+    /** Dolby Atmos: E-AC-3 with its objects (JOC), or AC-4. */
+    val atmos: Boolean,
+) {
+    /** Lossless, finer than CD: over 48 kHz or over 16 bits. */
+    val hiRes: Boolean get() = lossless && ((sampleRateHz ?: 0) > 48_000 || (bitDepth ?: 0) > 16)
+}
+
+/**
+ * What an album's files are, in a few words for under its name: DOLBY ATMOS when any song is in
+ * Atmos; HI-RES LOSSLESS when every song is lossless and finer than CD, LOSSLESS when every song is
+ * lossless; with the depth and rate when every song shares them. Null when nothing can be said, or
+ * when some songs weren't read (an album isn't called lossless for the songs that were).
+ */
+fun albumQuality(formats: List<FileFormat?>): String? {
+    if (formats.isEmpty() || formats.any { it == null }) return null
+    val all = formats.filterNotNull()
+    val parts = buildList {
+        if (all.any { it.atmos }) add("Dolby Atmos")
+        if (all.all { it.lossless }) {
+            add(if (all.all { it.hiRes }) "Hi-Res Lossless" else "Lossless")
+            val depth = all.map { it.bitDepth }.distinct().singleOrNull()
+            val rate = all.map { it.sampleRateHz }.distinct().singleOrNull()
+            if (depth != null && rate != null) add("$depth-bit  " + "%.1f kHz".format(java.util.Locale.ROOT, rate / 1000f).replace(".0 ", " "))
+            // The codec, when every song shares it.
+            all.map { it.codec }.distinct().singleOrNull()?.let { add(it) }
+        }
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString("   ·   ")
 }

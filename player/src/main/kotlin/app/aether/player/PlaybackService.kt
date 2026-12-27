@@ -70,6 +70,12 @@ interface PlaybackEnvironment {
     /** Where a kept song's file is on the phone (the listener's Music folder), when it's been kept there. */
     fun keptFile(id: MediaId): android.net.Uri? = null
 
+    /** The listener's own lossless file of [track] on the phone, if there's one; asked before a kept copy. */
+    suspend fun phoneCopy(id: MediaId, track: Track?): Stream? = null
+
+    /** A kept song now plays from the listener's own lossless file: its kept copy is let go (it stays liked). */
+    fun keptReplaced(id: MediaId) {}
+
     /** A song as AETHER knows it in full (kept on the phone, say), to mend a saved queue that lost its details. */
     fun knownTrack(id: MediaId): Track? = null
     val queueStore: QueueStore
@@ -122,6 +128,9 @@ interface PlaybackEnvironment {
 
     /** Have these songs measured (those not measured yet). */
     fun wantAnalysis(tracks: List<Track>) {}
+
+    /** Stereo widening, 0 (off, every sample as it came) to 1 (Ajustes → Sonido). */
+    val stereoWidth: StateFlow<Float> get() = kotlinx.coroutines.flow.MutableStateFlow(0f)
     fun sessionActivity(): PendingIntent?
 }
 
@@ -156,6 +165,12 @@ class PlaybackService : MediaLibraryService() {
 
     /** Crossfade's second player hears through an equaliser of its own, kept in step with the first's. */
     private val helperEqualiser = EqualiserProcessor()
+    private val widener = StereoWidener()
+    private val helperWidener = StereoWidener()
+
+    /** The real audio chain of each player; what's heard is the main one's, or the copy's while it carries the song. */
+    private val mainChain = PipelineWatch { if (carried == null) AudioPipeline.publish(it) }
+    private val helperChain = PipelineWatch { if (carried != null) AudioPipeline.publish(it) }
 
     /** Each player's loudness, measured only while a copy is being lined up with its song by its sound. */
     private val meter = AudioMeter()
@@ -181,7 +196,7 @@ class PlaybackService : MediaLibraryService() {
             .setCacheWriteDataSinkFactory(null)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         chosen = ChosenSources(this, env, DefaultMediaSourceFactory(audio))
-        player = ExoPlayer.Builder(this, ShapedRenderers(this, equaliser, meter, mainShaper).setEnableAudioFloatOutput(true))
+        player = ExoPlayer.Builder(this, ShapedRenderers(this, equaliser, meter, mainShaper, widener).setEnableAudioFloatOutput(true))
             // Each song's way of playing is chosen as the player reaches it (ChosenSources); a song is
             // prepared only then, never the whole queue at once.
             .setMediaSourceFactory(chosen)
@@ -193,6 +208,15 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(Watcher())
+        mainChain.attach(player)
+        DolbyAtmosDetector.init(this)
+        scope.launch {
+            env.stereoWidth.collect { w ->
+                widener.width = w
+                helperWidener.width = w
+                reportRoute()
+            }
+        }
         crossfader = Crossfader(
             main = player,
             newHelper = ::buildHelper,
@@ -281,7 +305,7 @@ class PlaybackService : MediaLibraryService() {
     private fun reportRoute() {
         session?.setSessionExtras(Bundle().apply {
             putString(EXTRA_OUTPUT, route.device)
-            putBoolean(EXTRA_BIT_PERFECT, route.bitPerfect && !equaliser.shaping && !boost.any)
+            putBoolean(EXTRA_BIT_PERFECT, route.bitPerfect && !equaliser.shaping && !boost.any && !widener.shaping)
             carried?.let { putBundle(EXTRA_CARRIED, it.toBundle()) }
         })
     }
@@ -308,6 +332,7 @@ class PlaybackService : MediaLibraryService() {
     private fun onCarrying(uid: String) {
         // What's heard is the copy now: its format, measured by its own player, and where it's from.
         carried = crossfader.helperPlayer?.currentTracks?.heardFormat()
+        AudioPipeline.publish(helperChain.stats ?: mainChain.stats)
         env.hearingCopy(MediaId(uid), true)
         reportRoute()
     }
@@ -315,6 +340,7 @@ class PlaybackService : MediaLibraryService() {
     private fun onCarryEnded(end: Crossfader.CarryEnd) {
         val id = MediaId(end.uid)
         carried = null
+        AudioPipeline.publish(mainChain.stats)
         reportRoute()
         when (end.reason) {
             // Paused, or sought: [player] goes over to the copy, unheard, where the music is.
@@ -363,6 +389,7 @@ class PlaybackService : MediaLibraryService() {
         getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(outputsWatch)
         if (Build.VERSION.SDK_INT >= 34) (bitPerfect as? BitPerfect)?.stop()
         saveNow()
+        AudioPipeline.publish(null)
         crossfader.release()
         session?.release()
         session = null
@@ -380,11 +407,11 @@ class PlaybackService : MediaLibraryService() {
     private val mainShaper = TransitionProcessor(incoming = true)
     private val helperShaper = TransitionProcessor(incoming = false)
 
-    private fun buildHelper(): ExoPlayer = (ExoPlayer.Builder(this, ShapedRenderers(this, helperEqualiser, helperMeter, helperShaper).setEnableAudioFloatOutput(true))
+    private fun buildHelper(): ExoPlayer = (ExoPlayer.Builder(this, ShapedRenderers(this, helperEqualiser, helperMeter, helperShaper, helperWidener).setEnableAudioFloatOutput(true))
         .setMediaSourceFactory(ChosenSources(this, env, DefaultMediaSourceFactory(audio)))
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-        .build()).also { helperPlayer = it; loudness(it, boost); sendTo(it, OutputChoice.chosen.value) }
+        .build()).also { helperPlayer = it; helperChain.attach(it); loudness(it, boost); sendTo(it, OutputChoice.chosen.value) }
 
     /** The music to the output with this id (null: wherever the phone sends it). One that isn't there is let go. */
     private fun sendTo(to: ExoPlayer, id: Int?) {
@@ -497,6 +524,11 @@ class PlaybackService : MediaLibraryService() {
             delay(2_000)
             if (!player.isPlaying) continue
             val item = player.currentMediaItem ?: continue
+            // A copy waiting for its moment: tried again while the music plays, once no mix is under way.
+            pendingCopy?.takeIf { it.value == item.mediaId }?.let { waiting ->
+                pendingCopy = null
+                carryOver(waiting)
+            }
             val key = "${player.currentMediaItemIndex}|${item.mediaId}"
             val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: Long.MAX_VALUE
             if (counted != key && player.currentPosition >= minOf(30_000L, duration / 2)) {
@@ -512,6 +544,9 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retried = null
             if (pendingCopy?.value != mediaItem?.mediaId) pendingCopy = null
+            // A better copy found while this song was being made ready ahead of its turn: it's carried
+            // over as soon as the change of song (and any Automix mix) is through.
+            mediaItem?.mediaId?.let(::MediaId)?.takeIf { env.lateCopy(it) != null }?.let { pendingCopy = it }
             // Automix DJ: this song and the next measured early, so the change is planned well before it comes.
             if (env.djAutomix.value) {
                 val next = player.nextMediaItemIndex

@@ -22,5 +22,6 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:lyrics"))
     implementation(libs.kotlinx.coroutines.android)
 }

@@ -58,6 +58,9 @@ fun VinylCard(
     width: Dp = 168.dp,
     /** Its words centred under it, as at the head of its own page. */
     centred: Boolean = false,
+    /** An album's quality line: when it's lossless, its glass mark stands in place of the detail. */
+    quality: String? = null,
+    onQualitySettings: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHaptics.current
@@ -134,6 +137,8 @@ fun VinylCard(
                         }
                     }
                 } else distinct.firstOrNull()?.let { TreatedArtwork(it, ArtTreatment.Original, Modifier.fillMaxSize(), sizeHintPx = 400) }
+                // An album's lossless mark, inside the cover in its lower left corner; its numbers in its little window.
+                if (quality != null && "Lossless" in quality) AlbumQualityPill(quality, Modifier.align(Alignment.BottomStart).padding(7.dp), onSettings = onQualitySettings, corner = true)
             }
         }
         Spacer(Modifier.height(12.dp))

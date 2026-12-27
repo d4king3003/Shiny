@@ -111,7 +111,7 @@ fn card(r: &Value) -> Option<Item> {
             parts.remove(0);
         }
         let artist_id = r["subtitle"]["runs"].as_array().and_then(|runs| runs.iter().find_map(|run| browse_of(&run["navigationEndpoint"]).filter(|(_, k)| k == "artist").map(|(id, _)| id)));
-        let song = Song { id: id.into(), title: title.clone(), artists: parts.first().cloned().unwrap_or_default(), album: None, duration_ms: None, art: art.clone(), artist_id, album_id: None, explicit: crate::yt::explicit(r), quality: None };
+        let song = Song { id: id.into(), title: title.clone(), artists: parts.first().cloned().unwrap_or_default(), album: None, duration_ms: None, art: art.clone(), artist_id, album_id: None, explicit: crate::yt::explicit(r), quality: None, album_artist: None };
         return Some(Item { kind: if video { "video" } else { "song" }.into(), id: id.into(), title, subtitle, art, song: Some(song) });
     }
     let (id, kind) = browse_of(nav)?;
@@ -350,6 +350,7 @@ fn queued(row: &Value) -> Option<Item> {
         album_id,
         explicit: crate::yt::explicit(r),
         quality: None,
+        album_artist: None,
     };
     Some(Item { kind: if song { "song" } else { "video" }.into(), id, title, subtitle: s.artists.clone(), art, song: Some(s) })
 }

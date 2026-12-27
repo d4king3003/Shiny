@@ -27,8 +27,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // major * 1,000,000 + minor * 1,000 + patch, so it only ever rises.
-        versionCode = 2_004_001
-        versionName = "2.4.1"
+        versionCode = 2_005_000
+        versionName = "2.5.0"
     }
     signingConfigs {
         if (releaseStore != null) {

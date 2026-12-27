@@ -73,6 +73,13 @@ internal class ChosenSources(
 
     /** Off the main thread: what this song plays from. */
     private suspend fun choose(id: MediaId, item: MediaItem): MediaSource {
+        // A kept song you also have as a lossless file plays from your file, and its kept copy goes.
+        if (env.keptFile(id) != null || AudioStore.kept(context, id)) {
+            env.phoneCopy(id, env.knownTrack(id) ?: item.toTrack())?.let { copy ->
+                env.keptReplaced(id)
+                return copySource(copy, item)
+            }
+        }
         env.keptFile(id)?.let { file ->
             return ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context))
                 .createMediaSource(item.buildUpon().setUri(file).setMimeType(null).build())

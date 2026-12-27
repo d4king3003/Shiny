@@ -101,6 +101,7 @@
 .cc .names { display: block; font-size: 16px; line-height: 1.28; color: rgba(255, 255, 255, 0.75); }
 .cc canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .versions { margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 7px 16px !important; border-radius: 999px; background: rgba(37, 40, 43, 0.6) !important; box-shadow: inset 0 0 0 1px var(--rim); font-size: 14px !important; font-weight: 600 !important; transition: background 0.15s; }
+.d-tools .versions { margin-top: 0; height: 46px; padding: 0 18px !important; background: rgba(16, 18, 20, 0.45) !important; white-space: nowrap; }
 .versions:hover { background: rgba(80, 84, 90, 0.7) !important; }
 
 .d-hello { position: absolute; left: 0; right: 0; top: 400px; text-align: center; font-size: 18px; color: rgba(255, 255, 255, 0.8); }

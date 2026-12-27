@@ -278,6 +278,8 @@ fun NowPlayingCustom(player: DragState, onClose: () -> Unit, menu: (@Composable 
 /** What's behind everything. */
 @Composable
 private fun Backdrop(kind: Int, track: Track) {
+    // Opaque underneath: only the blurred cover shows, never the page behind.
+    Box(Modifier.fillMaxSize().background(Color.Black))
     when (kind) {
         0 -> {
             SoftArt(track.artwork, Modifier.fillMaxSize().alpha(0.7f), px = 48)
@@ -419,6 +421,7 @@ private fun CustomFoot(
     ) { SeekBar(look.seek, shown, playing, drag >= 0f) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         BasicText(clock((shown * duration).toLong()), style = Type.Label.copy(color = Ink.White.copy(alpha = 0.7f)))
+        QualityUnderBar(state.status, position)
         val right = if (look.time == 1) clock(duration) else "−" + clock((duration - (shown * duration).toLong()).coerceAtLeast(0L))
         BasicText(right, style = Type.Label.copy(color = Ink.White.copy(alpha = 0.7f)))
     }
@@ -454,7 +457,7 @@ private fun CustomFoot(
         Key(Glyph.Queue, "A continuación", 20.dp) { onQueue() }
         Key(if (state.repeat == RepeatMode.ONE) Glyph.RepeatOne else Glyph.Repeat, "Repetir", 20.dp, on = state.repeat != RepeatMode.OFF) { actions.playback.cycleRepeat() }
     }
-    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) { OutputLine(onOutputs) }
+    HeardLine(onOutputs, Modifier.padding(top = 2.dp), quality = false)
 }
 
 /** The progress line: a hairline, a thick rounded bar, or a wave that moves while the music plays. */

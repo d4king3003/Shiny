@@ -28,6 +28,12 @@
   let eq = read();
   let fade = Number(localStorage.getItem("shiny.crossfade") ?? 0);
   let automix = localStorage.getItem("shiny.automix") === "1";
+  // The most a song plays at from your own files (0 as it comes, 1 Lossless, 2 Hi-Res), how much wider
+  // the stereo is made (0–3), and whether a plain STEREO mark is shown.
+  const CAPS = ["Alta", "Lossless", "Hi-Res"], WIDTHS = ["No", "Poco", "Medio", "Mucho"];
+  let cap = Number(localStorage.getItem("shiny.qualityCap") ?? 2);
+  let width = Number(localStorage.getItem("shiny.stereoWidth") ?? 0);
+  let stereoBadge = localStorage.getItem("shiny.stereoBadge") !== "0";
 
   let sendTimer = 0;
   function sendEq() {
@@ -57,11 +63,14 @@
     setAutomix,
     fade: () => fade,
     setFade,
+    stereoBadge: () => stereoBadge,
   };
   // The player starts with what was chosen last time.
   invoke("set_eq", { on: eq.on, gains: eq.gains }).catch(() => {});
   invoke("set_crossfade", { seconds: fade }).catch(() => {});
   invoke("set_automix", { on: automix }).catch(() => {});
+  invoke("set_quality_cap", { cap }).catch(() => {});
+  invoke("set_width", { width: width / 3 }).catch(() => {});
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -209,7 +218,33 @@
     }
     refresh();
     window.shiny.colour.changed = () => { if (box.isConnected) graph.draw(); };
-    box.append(mixRow, fadeRow, eqHead, graph.box, chips);
+    /** A row whose choice is one of a few words. */
+    const choice = (title, tip, names, now, put) => {
+      const row = el("div", "setting"), words = el("div"), keys = el("div", "chips");
+      words.append(el("strong", null, title));
+      row.title = tip;
+      const draw = () => keys.replaceChildren(...names.map((n, i) => pill(n, () => { put(i); draw(); }, i === now())));
+      draw();
+      row.append(words, keys);
+      return row;
+    };
+    const capRow = choice("Calidad máxima", "Si tienes en tus carpetas el archivo lossless de una canción (la misma grabación: mismo título y versión, mismo artista y ±3 s de duración), suena ese en vez del de YouTube. Alta: siempre el de YouTube. Lossless: hasta 16 bits y 48 kHz. Hi-Res: cualquiera.", CAPS, () => cap, (i) => {
+      cap = i; localStorage.setItem("shiny.qualityCap", String(i)); invoke("set_quality_cap", { cap: i }).catch(() => {});
+    });
+    const widthRow = choice("Estéreo amplio", "Separa un poco más la izquierda de la derecha. En No, el sonido sale tal como viene.", WIDTHS, () => width, (i) => {
+      width = i; localStorage.setItem("shiny.stereoWidth", String(i)); invoke("set_width", { width: i / 3 }).catch(() => {});
+    });
+    const badgeRow = el("div", "setting"), badgeWords = el("div");
+    badgeWords.append(el("strong", null, "Insignia STEREO"));
+    badgeRow.title = "Muestra STEREO en Reproduciendo cuando el audio espacial de Windows está apagado.";
+    const badgeKey = pill(stereoBadge ? "Activado" : "Desactivado", () => {
+      stereoBadge = !stereoBadge;
+      localStorage.setItem("shiny.stereoBadge", stereoBadge ? "1" : "0");
+      badgeKey.textContent = stereoBadge ? "Activado" : "Desactivado";
+      badgeKey.classList.toggle("lit", stereoBadge);
+    }, stereoBadge);
+    badgeRow.append(badgeWords, badgeKey);
+    box.append(mixRow, fadeRow, capRow, widthRow, badgeRow, eqHead, graph.box, chips);
     return box;
   }
 

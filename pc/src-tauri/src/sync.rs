@@ -130,6 +130,7 @@ pub fn song_of(t: &Value) -> Option<Song> {
         album_id: id(&t["album"]["id"]),
         explicit: false,
         quality: None,
+        album_artist: None,
     })
 }
 

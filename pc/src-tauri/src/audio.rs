@@ -53,7 +53,7 @@ pub fn lossless(c: CodecType) -> bool {
     n == "flac" || n == "alac" || (n.starts_with("pcm_") && n != "pcm_alaw" && n != "pcm_mulaw")
 }
 
-fn codec_name(c: CodecType) -> &'static str {
+pub fn codec_name(c: CodecType) -> &'static str {
     match short(c) {
         "aac" => "AAC",
         "flac" => "FLAC",

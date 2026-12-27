@@ -140,6 +140,15 @@ fun LibraryScreen() {
     }
     // The phone's own music: read only with the listener's permission.
     val music = rememberPhoneMusic()
+    // Its albums whose files are all lossless, read from the files themselves: right after the liked songs.
+    val phone: app.aether.core.model.PhoneLibrary = container.local
+    val fineAlbums by androidx.compose.runtime.produceState(emptyList<Pair<OfflineAlbum, String>>(), music.songs) {
+        value = phoneAlbums(music.songs).mapNotNull { album ->
+            app.aether.core.model.albumQuality(album.tracks.map { phone.fileFormat(it) })
+                ?.takeIf { "Lossless" in it }
+                ?.let { album to it }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = rememberPageListState(), contentPadding = PaddingValues(bottom = 0.dp)) {
@@ -163,6 +172,18 @@ fun LibraryScreen() {
                                 covers = liked.take(12).map { it.artwork },
                                 onOpen = { actions.nav.open(Route.Liked) },
                             )
+                        }
+                        fineAlbums.forEach { (album, quality) ->
+                            add {
+                                app.aether.core.designsystem.component.VinylCard(
+                                    title = album.title,
+                                    detail = songCount(album.tracks.size),
+                                    covers = listOf(album.artwork),
+                                    onOpen = { actions.nav.open(Route.OfflineAlbum(album.key)) },
+                                    quality = quality,
+                                    onQualitySettings = { actions.nav.open(Route.Settings) },
+                                )
+                            }
                         }
                         playlists.forEach { p ->
                             add {

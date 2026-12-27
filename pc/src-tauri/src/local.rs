@@ -142,7 +142,7 @@ fn song(path: &Path) -> Option<Song> {
             t.read(rev);
         }
     }
-    let Tags { title, artist, album, art } = t;
+    let Tags { title, artist, album, album_artist, art } = t;
     let text = path.to_string_lossy().to_string();
     let art = (art || folder_art(path).is_some()).then(|| format!("http://media.localhost/local-art?p={}", encode(&text)));
     Some(Song {
@@ -156,6 +156,7 @@ fn song(path: &Path) -> Option<Song> {
         album_id: None,
         explicit: false,
         quality: crate::audio::tier(lossless, bits, rate),
+        album_artist,
     })
 }
 
@@ -165,12 +166,13 @@ struct Tags {
     title: Option<String>,
     artist: Option<String>,
     album: Option<String>,
+    album_artist: Option<String>,
     art: bool,
 }
 
 impl Tags {
     fn read(&mut self, rev: &symphonia::core::meta::MetadataRevision) {
-        let Tags { title, artist, album, art } = self;
+        let Tags { title, artist, album, album_artist, art } = self;
         for tag in rev.tags() {
             let text = match &tag.value {
                 Value::String(s) => s.trim().to_string(),
@@ -182,7 +184,14 @@ impl Tags {
             match tag.std_key {
                 Some(StandardTagKey::TrackTitle) if title.is_none() => *title = Some(text),
                 Some(StandardTagKey::Artist) => *artist = Some(text),
-                Some(StandardTagKey::AlbumArtist) if artist.is_none() => *artist = Some(text),
+                Some(StandardTagKey::AlbumArtist) => {
+                    if artist.is_none() {
+                        *artist = Some(text.clone());
+                    }
+                    if album_artist.is_none() {
+                        *album_artist = Some(text);
+                    }
+                }
                 Some(StandardTagKey::Album) if album.is_none() => *album = Some(text),
                 _ => {}
             }
@@ -243,4 +252,59 @@ fn encode(s: &str) -> String {
             _ => format!("%{b:02X}"),
         })
         .collect()
+}
+
+/// What one file holds, read from its own header: (lossless, bits, rate); none when it can't be read.
+fn format_of(id: &str) -> Option<(bool, Option<u32>, u32, &'static str)> {
+    let path = Path::new(id.strip_prefix(ID)?);
+    let probed = probe(path)?;
+    let t = probed.format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?;
+    let p = &t.codec_params;
+    Some((crate::audio::lossless(p.codec), p.bits_per_sample, p.sample_rate.unwrap_or(44_100), crate::audio::codec_name(p.codec)))
+}
+
+/// An album's line, from what every file of it holds: "Hi-Res Lossless   ·   24-bit  96 kHz   ·   FLAC".
+/// Lossless only when all are; the numbers only when all share them; nothing when a file can't be read.
+pub fn album_quality(ids: &[String]) -> Option<String> {
+    let formats: Option<Vec<_>> = ids.iter().map(|id| format_of(id)).collect();
+    quality_line(&formats?)
+}
+
+fn quality_line(formats: &[(bool, Option<u32>, u32, &str)]) -> Option<String> {
+    let first = formats.first()?;
+    let mut parts = Vec::new();
+    if formats.iter().all(|f| f.0) {
+        let hi = formats.iter().all(|f| crate::audio::tier(true, f.1, f.2).as_deref() == Some("Hi-Res"));
+        parts.push(if hi { "Hi-Res Lossless" } else { "Lossless" }.to_string());
+    }
+    if let Some(bits) = first.1 {
+        if formats.iter().all(|f| f.1 == Some(bits) && f.2 == first.2) {
+            let khz = first.2 as f64 / 1000.0;
+            let khz = if khz.fract() == 0.0 { format!("{khz:.0}") } else { format!("{khz:.1}") };
+            parts.push(format!("{bits}-bit  {khz} kHz"));
+        }
+    }
+    // The codec, when every file shares it, and only beside what's said above it.
+    if !parts.is_empty() && formats.iter().all(|f| f.3 == first.3) && first.3 != "Audio" {
+        parts.push(first.3.to_string());
+    }
+    (!parts.is_empty()).then(|| parts.join("   ·   "))
+}
+
+#[cfg(test)]
+mod album_tests {
+    use super::quality_line;
+
+    #[test]
+    fn all_hi_res_says_so_with_numbers() {
+        assert_eq!(quality_line(&[(true, Some(24), 96_000, "FLAC"), (true, Some(24), 96_000, "FLAC")]).as_deref(), Some("Hi-Res Lossless   ·   24-bit  96 kHz   ·   FLAC"));
+    }
+
+    #[test]
+    fn mixed_files_say_only_what_all_share() {
+        assert_eq!(quality_line(&[(true, Some(16), 44_100, "FLAC"), (true, Some(24), 96_000, "ALAC")]).as_deref(), Some("Lossless"));
+        assert_eq!(quality_line(&[(true, Some(16), 44_100, "FLAC"), (false, None, 44_100, "MP3")]), None);
+        assert_eq!(quality_line(&[(true, Some(16), 44_100, "ALAC")]).as_deref(), Some("Lossless   ·   16-bit  44.1 kHz   ·   ALAC"));
+        assert_eq!(quality_line(&[]), None);
+    }
 }

@@ -28,6 +28,12 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- The maker's Dolby Atmos panel, opened from the player's badge. -->
+        <package android:name="com.dolby.daxappui" />
+        <package android:name="com.dolby.dax2appUI" />
+        <package android:name="com.dolby.ds1appUI" />
+        <package android:name="com.motorola.dolby.dolbyui" />
+        <package android:name="com.lenovo.dolby.ds1appUI" />
     </queries>
 
     <application
@@ -68,5 +74,13 @@
         <receiver
             android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
+        <!-- After an update: a notification of what's new. Only Android sends this, and only to Shiny. -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

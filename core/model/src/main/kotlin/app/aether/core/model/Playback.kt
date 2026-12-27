@@ -65,3 +65,31 @@ data class PlaybackState(
     val hasMedia: Boolean get() = current != null
     val upcoming: List<Track> get() = if (index < 0) queue else queue.drop(index + 1)
 }
+
+/**
+ * The most a network may carry, set apart for Wi-Fi and mobile data (Ajustes → Sonido). Files on the
+ * phone cost nothing and always play as they are; this caps only what comes over the network.
+ */
+enum class QualityCap(val label: String) {
+    /** The song's own source at its lighter bitrate, and no copies from the network. */
+    SAVER("Ahorro"),
+
+    /** The song's own source at its best, and no copies from the network. */
+    HIGH("Alta"),
+
+    /** Lossless copies up to CD quality (16 bits, 48 kHz): a copy known to be finer is let go. */
+    LOSSLESS("Lossless"),
+
+    /** Everything the listener's sources have, Hi-Res included. */
+    HI_RES("Hi-Res");
+
+    /** Whether copies may come over the network at all. */
+    val networkCopies: Boolean get() = this >= LOSSLESS
+
+    /** Whether [stream], a copy from the network, fits under this cap. What it doesn't say isn't held against it. */
+    fun fits(stream: Stream): Boolean = when (this) {
+        SAVER, HIGH -> false
+        LOSSLESS -> (stream.bitDepth ?: 16) <= 16 && (stream.sampleRateHz ?: 48_000) <= 48_000
+        HI_RES -> true
+    }
+}

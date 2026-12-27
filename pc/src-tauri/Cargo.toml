@@ -1,6 +1,6 @@
 [package]
 name = "shiny-tauri"
-version = "2.4.1"
+version = "2.5.0"
 edition = "2021"
 default-run = "shiny-tauri"
 
@@ -25,6 +25,7 @@ tauri-plugin-dialog = "2"
 sha2 = "0.10"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Pipes", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Media_Audio", "Media_Devices", "Foundation"] }
 
 [dev-dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }

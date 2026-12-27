@@ -823,12 +823,26 @@
         likedFill = el("div", "plus loved");
         likedFill.innerHTML = window.ShinyIcons.icon("heartFull");
       }
-      const loved = vinylCard("likes", likedFill, likedArts[0], "Canciones que te gustan", count(likes.length), () => { libraryTab = "likes"; show(); });
-      grid.append(loved, ...lists.map((l) => listCard(l)), make, link, pc);
+      const loved = vinylCard("likes", likedFill, likedArts[0], "Tus me gustas", count(likes.length), () => { libraryTab = "likes"; show(); });
+      // Right after them, each album of your files that is all lossless, its mark and numbers under its name.
+      const groups = albumGroups(files.songs);
+      const fine = groups.filter(([name]) => /Lossless/.test(albumLines.get(name) ?? ""));
+      const albumCards = fine.map(([name, list]) => {
+        const art = list.find((s) => s.art)?.art;
+        const fill = art ? img(art) : el("div", "plus", "♪");
+        const c = vinylCard(`local:${name}`, fill, art, name, count(list.length), () => { localAlbum = name; libraryTab = "album"; show(); });
+        // Its mark inside the cover, in the lower left corner, on glass; the numbers in its little window.
+        const corner = albumLine(el("span", "sleeve-mark"), albumLines.get(name), false);
+        c.querySelector(".sleeve").append(corner);
+        return c;
+      });
+      readAlbumLines(groups, () => { if (route().name === "library" && libraryTab === "lists") show(page.scrollTop); });
+      grid.append(loved, ...albumCards, ...lists.map((l) => listCard(l)), make, link, pc);
       page.append(grid);
       return;
     }
     if (libraryTab === "files") { filesTab(); return; }
+    if (libraryTab === "album") { localAlbumTab(); return; }
     const songs = libraryTab === "likes" ? likes : heard.map((h) => h.song);
     if (!songs.length) {
       page.append(el("p", "note", libraryTab === "likes"
@@ -888,8 +902,106 @@
       page.append(el("p", "note", files.dirs.length ? "No se encontraron canciones en esas carpetas." : "FLAC, WAV, ALAC, AIFF, MP3 y Ogg."));
       return;
     }
+    page.append(localAlbums(songs));
     const table = songTable(songs, { at: filesView });
     page.append(table.box);
+  }
+  /** The albums in your folders, each with what its files hold under its name, as Shiny on the phone. */
+  const albumLines = new Map();
+  /** Your files grouped by their album tag: [name, songs], albums of two songs or more. */
+  function albumGroups(songs) {
+    const groups = new Map();
+    for (const s of songs) if (s.album) (groups.get(s.album) || groups.set(s.album, []).get(s.album)).push(s);
+    return [...groups].filter(([, list]) => list.length > 1).sort(([a], [b]) => a.localeCompare(b));
+  }
+  /** Reads what the files of the albums not yet read hold, then calls [done]. */
+  function readAlbumLines(albums, done) {
+    const missing = albums.filter(([name]) => !albumLines.has(name));
+    if (!missing.length) return;
+    invoke("local_album_quality", { albums: Object.fromEntries(missing.map(([n, l]) => [n, l.map((s) => s.id)])) })
+      .then((got) => { for (const [name] of missing) albumLines.set(name, got[name] ?? ""); done(); })
+      .catch(() => {});
+  }
+  /** An album's line, its mark first when its files are all lossless. */
+  /** An album's mark under its name: Shiny's lossless mark and its word on glass. The numbers wait in its little window. */
+  function albumLine(box, line, touchable = true) {
+    box.replaceChildren();
+    const parts = (line || "").split(/\s+·\s+/);
+    const tier = parts.find((p) => /Lossless/.test(p));
+    if (!tier) return box;
+    const hi = tier.startsWith("Hi-Res");
+    const pill = el("span", "chain lit album-pill");
+    pill.innerHTML = window.ShinyQuality.wave(hi);
+    pill.append(hi ? "Hi-Res Lossless" : "Lossless");
+    // On a cover in the library it's only shown: a click there opens the album, never the little window by mistake.
+    if (touchable) {
+      pill.setAttribute("role", "button");
+      pill.tabIndex = 0;
+      pill.title = "Ver la calidad de sus archivos";
+      const openIt = (e) => { e.stopPropagation(); e.preventDefault(); qualityWindow(hi, parts.filter((p) => p !== tier)); };
+      pill.addEventListener("click", openIt);
+      pill.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") openIt(e); });
+    }
+    box.append(pill);
+    return box;
+  }
+  /** The little window of an album's quality: the mark, its word, its numbers and codec ("24-bit/96 kHz FLAC"). */
+  function qualityWindow(hi, rest) {
+    const nums = rest.find((p) => /kHz/.test(p))?.replace(/\s+/g, " ").replace(/-bit /, "-bit/");
+    const codec = rest.find((p) => !/kHz/.test(p));
+    const box = el("div", "quality-window");
+    const mark = el("div", "quality-mark");
+    mark.innerHTML = window.ShinyQuality.wave(hi);
+    const keys = el("div", "quality-keys");
+    const settings = el("button", null, "Ajustes de calidad"), ok = el("button", null, "OK");
+    settings.addEventListener("click", () => { closeModal(); enter("settings"); });
+    ok.addEventListener("click", closeModal);
+    keys.append(settings, ok);
+    box.append(mark, el("strong", null, hi ? "Hi-Res Lossless" : "Lossless"));
+    const said = [nums, codec].filter(Boolean).join(" ");
+    if (said) box.append(el("span", null, said));
+    box.append(keys);
+    $("modal").replaceChildren(box);
+    $("modal").hidden = false;
+  }
+  let localAlbum = null;
+  const albumView = {};
+  /** One album of your files: its cover, its name, what its files hold, and its songs. */
+  function localAlbumTab() {
+    const list = albumGroups(files.songs).find(([n]) => n === localAlbum)?.[1];
+    const back = pill("← Tus listas", () => { libraryTab = "lists"; show(); });
+    if (!list) { page.append(back, el("p", "note", "Este álbum ya no está en tus carpetas.")); return; }
+    const top = el("div", "local-album-head"), cover = el("img"), words = el("div");
+    if (list[0].art) cover.src = list[0].art;
+    const line = albumLine(el("p", "album-quality"), albumLines.get(localAlbum));
+    words.append(el("h2", null, localAlbum), el("span", null, [list[0].artists, count(list.length)].join(" · ")), line);
+    top.append(cover, words);
+    const keys = el("div", "keys-row");
+    keys.append(pill("▶ Reproducir", () => play(list, 0), true), pill("Aleatorio", () => play(shuffle(list), 0)), queueKey(() => list));
+    page.append(back, top, keys, songTable(list, { at: albumView }).box);
+    readAlbumLines([[localAlbum, list]], () => albumLine(line, albumLines.get(localAlbum)));
+  }
+  function localAlbums(songs) {
+    const albums = albumGroups(songs);
+    const box = el("div", "local-albums");
+    if (!albums.length) return box;
+    box.append(el("h3", "chain-head", "Álbumes"));
+    const lines = [];
+    for (const [name, list] of albums) {
+      const card = el("button", "local-album");
+      const img = el("img");
+      if (list[0].art) img.src = list[0].art;
+      const words = el("div");
+      const q = albumLine(el("p", "album-quality"), albumLines.get(name));
+      words.append(el("strong", null, name), el("span", null, list[0].artists), q);
+      card.append(img, words);
+      card.title = `Reproducir «${name}»`;
+      card.addEventListener("click", () => play(list, 0));
+      lines.push([name, list, q]);
+      box.append(card);
+    }
+    readAlbumLines(albums, () => { for (const [name, , q] of lines) albumLine(q, albumLines.get(name)); });
+    return box;
   }
   /** Puts these songs after what's already waiting. */
   const queueKey = (songs) => pill("Añadir a la fila", () => { const x = songs(); invoke("enqueue", { songs: x }); say(`${count(x.length)} a la fila`); });
@@ -1057,6 +1169,8 @@
     m.style.top = `${Math.max(10, Math.min(y, innerHeight - h - 10))}px`;
   }
   window.shiny.menu = menu;
+  window.shiny.modal = (title, build) => modal(title, build);
+  window.shiny.closeModal = () => closeModal();
 
   function closeModal() { $("modal").hidden = true; }
   /** A little window over the page; [body] gets its parts. */
@@ -1874,7 +1988,14 @@
   window.shiny.say = say;
   window.shiny.colourRow = colourRow;
   window.shiny.refresh = () => show(page.scrollTop);
-  Object.assign(window.shiny, { liked, like, likes: () => likes, lists: () => lists, plays: () => everyPlay() });
+  /** Your lossless albums, as the library shows them after your likes: [{ id, title, tier, songs }]. [ready] runs once their quality is read. */
+  function losslessAlbums(ready) {
+    const groups = albumGroups(files.songs);
+    if (ready) readAlbumLines(groups, ready);
+    return groups.filter(([name]) => /Lossless/.test(albumLines.get(name) ?? ""))
+      .map(([name, songs]) => ({ id: `local:${name}`, title: name, tier: albumLines.get(name).split("   ·   ")[0], songs }));
+  }
+  Object.assign(window.shiny, { liked, like, likes: () => likes, lists: () => lists, albums: losslessAlbums, plays: () => everyPlay() });
 
   heart();
   show();

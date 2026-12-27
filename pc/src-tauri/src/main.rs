@@ -12,6 +12,8 @@ mod analysis;
 mod player;
 mod sync;
 mod voice;
+mod matcher;
+mod spatial;
 mod yt;
 
 use lyrics::{Lyrics, LyricsStore};
@@ -68,6 +70,44 @@ async fn local_add_folder(window: tauri::Window, app: State<'_, App>) -> Result<
 #[tauri::command]
 fn local_remove_folder(app: State<'_, App>, dir: String) {
     app.local.remove(std::path::Path::new(&dir));
+}
+
+/// Each album's line under its name, from what its files hold: album name → line.
+#[tauri::command]
+async fn local_album_quality(app: State<'_, App>, albums: HashMap<String, Vec<String>>) -> Result<HashMap<String, String>, String> {
+    let local = app.local.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        albums
+            .into_iter()
+            .filter(|(_, ids)| ids.iter().all(|id| id.strip_prefix("file:").is_some_and(|p| local.allowed(std::path::Path::new(p)))))
+            .filter_map(|(name, ids)| local::album_quality(&ids).map(|q| (name, q)))
+            .collect()
+    })
+    .await
+    .map_err(|_| "No se pudieron leer los archivos".to_string())
+}
+
+/// Windows' spatial sound for the output in use: on, off, or not known.
+#[tauri::command]
+fn spatial_state() -> spatial::Spatial {
+    spatial::state()
+}
+
+#[tauri::command]
+fn open_sound_settings() {
+    spatial::open_settings();
+}
+
+/// The most a song may play at from your own files: 0 as it is, 1 Lossless, 2 Hi-Res.
+#[tauri::command]
+fn set_quality_cap(app: State<'_, App>, cap: u8) {
+    app.player.set_cap(cap);
+}
+
+/// Stereo widening, 0 (off) to 1.
+#[tauri::command]
+fn set_width(app: State<'_, App>, width: f32) {
+    app.player.set_width(width);
 }
 
 #[derive(Clone, Serialize, serde::Deserialize)]
@@ -861,12 +901,13 @@ fn main() {
     // The web view keeps its storage where this says.
     std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &dir);
     let yt = Arc::new(YouTube::new());
-    let player = Player::new(yt.clone());
+    let local = Arc::new(local::Local::new(&dir));
+    let player = Player::new(yt.clone(), local.clone());
+    spatial::watch();
     let heard = player.clone();
     let voice = voice::Voice::new(dir.clone());
     let art = art::Art::new(dir.clone());
     let measures = std::fs::read(dir.join("measures.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let local = Arc::new(local::Local::new(&dir));
     let sync = sync::Sync::start(dir.clone(), sync::PORT, move |a, b| heard.matched_speed(a, b));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -875,7 +916,7 @@ fn main() {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn(async move { responder.respond(media(&app, request).await) });
         })
-        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, outputs, set_output, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder, preview, autostart, set_autostart, about, update_check, update_install, open_downloads, own_faces])
+        .invoke_handler(tauri::generate_handler![search, play, toggle, next, previous, seek, set_volume, outputs, set_output, status, level, kicks, lyrics, clips, fullscreen, voice_open, voice_close, voice_connect, voice_forget, voice_act, play_next, enqueue, unqueue, set_eq, set_crossfade, set_automix, analyse_song, auto_plan, set_transitions, preview_transition, shiny_pc_lists, discord_state, discord_set, library_put, phone_plays, phone_state, phone_code, phone_forget, search_videos, feed, toggle_repeat, jump, move_in_queue, replace_upcoming, lyrics_versions, screens, open_page, find, radio, measured, measure, artist_art, artist_genre, album_film, song_film, more_songs, list_photo, import_link, local_songs, local_add_folder, local_remove_folder, spatial_state, open_sound_settings, set_width, set_quality_cap, local_album_quality, preview, autostart, set_autostart, about, update_check, update_install, open_downloads, own_faces])
         .run(tauri::generate_context!())
         .expect("Shiny no pudo abrir");
 }

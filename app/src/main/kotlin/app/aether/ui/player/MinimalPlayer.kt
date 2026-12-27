@@ -273,6 +273,7 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText(clockOf((shown * duration).toLong()), style = Sans.copy(fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f)))
+                QualityUnderBar(state.status, position)
                 BasicText("-" + clockOf((duration - (shown * duration).toLong()).coerceAtLeast(0L)), style = Sans.copy(fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f)))
             }
             state.error?.let { RetryLine(it) { actions.playback.retry() } }
@@ -309,7 +310,7 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
                 LitKey(Glyph.Queue, "A continuación", lit = pane == 2) { pane = if (pane == 2) 0 else 2 }
             }
             Spacer(Modifier.height(6.dp))
-            OutputLine({ outputSheet.show() })
+            HeardLine({ outputSheet.show() }, quality = false)
         }
         DragSheet(queueSheet) { QueueSheet(state) }
         DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
@@ -374,6 +375,7 @@ internal fun PlayerFoot(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         BasicText(clockOf((shown * duration).toLong()), style = Type.Label.copy(color = Ink.White.copy(alpha = 0.7f)))
+        QualityUnderBar(state.status, position)
         BasicText("−" + clockOf((duration - (shown * duration).toLong()).coerceAtLeast(0L)), style = Type.Label.copy(color = Ink.White.copy(alpha = 0.7f)))
     }
     state.error?.let { RetryLine(it) { actions.playback.retry() } }
@@ -399,7 +401,7 @@ internal fun PlayerFoot(
         Key(Glyph.Queue, "A continuación", 20.dp) { onQueue() }
         Key(if (state.repeat == RepeatMode.ONE) Glyph.RepeatOne else Glyph.Repeat, "Repetir", 20.dp, on = state.repeat != RepeatMode.OFF) { actions.playback.cycleRepeat() }
     }
-    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) { OutputLine(onOutputs) }
+    HeardLine(onOutputs, Modifier.padding(top = 2.dp), quality = false)
     }
 }
 

@@ -1,5 +1,6 @@
 package app.aether.ui.library
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +38,7 @@ import app.aether.core.model.Artwork
 import app.aether.core.model.MediaId
 import app.aether.core.model.PhoneSong
 import app.aether.core.model.Track
+import app.aether.core.model.albumQuality
 import app.aether.core.model.songCount
 import app.aether.ui.FolderLink
 import app.aether.ui.LocalActions
@@ -155,7 +157,28 @@ fun OfflineAlbumScreen(key: String) {
         when {
             album != null -> {
                 val page = album.page()
-                item(key = "hero") { AlbumHero(page, onArtist = null) }
+                item(key = "hero") {
+                    // The files on the phone are read for what they are; nothing is said until all are.
+                    val phone: app.aether.core.model.PhoneLibrary = app.aether.ui.common.LocalContainer.current.local
+                    val quality = androidx.compose.runtime.produceState<String?>(null, album.key, album.tracks) {
+                        value = if (album.key.startsWith("phone:")) albumQuality(album.tracks.map { phone.fileFormat(it) }) else null
+                    }
+                    // The artist's name opens their page, when YouTube Music has an artist of that very name.
+                    val container = app.aether.ui.common.LocalContainer.current
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    val name = album.artist?.takeIf { it.isNotBlank() && it != VariousArtists }
+                    val onArtist: (() -> Unit)? = name?.let { n ->
+                        {
+                            scope.launch {
+                                val found = (container.sources.primary.search(n, null) as? app.aether.core.model.Outcome.Ok<app.aether.core.model.SearchResults>)
+                                    ?.value?.items?.filterIsInstance<app.aether.core.model.Artist>()
+                                    ?.firstOrNull { it.title.trim().equals(n.trim(), ignoreCase = true) }
+                                found?.let { actions.nav.open(Route.Artist(it.id)) }
+                            }
+                        }
+                    }
+                    AlbumHero(page, onArtist = onArtist, quality = quality.value, onQualitySettings = { actions.nav.open(Route.Settings) })
+                }
                 item(key = "actions") {
                     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

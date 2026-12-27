@@ -109,7 +109,12 @@ internal object ReleaseNotes {
         }
         close()
         // What's new, then what was fixed, then the rest; installing instructions aren't news.
-        val order = sections.keys.filterNot { "install" in it }.sortedBy { k ->
+        // Notes that speak for both apps: the phone's sections only, never the PC's.
+        val phone = Regex("tel[eé]fono|android|phone|m[oó]vil")
+        val pc = Regex("\\bpc\\b|windows|escritorio|desktop")
+        val keys = sections.keys.filterNot { "install" in it }
+        val mine = keys.filter { phone.containsMatchIn(it) }.ifEmpty { keys.filterNot { pc.containsMatchIn(it) } }
+        val order = mine.sortedBy { k ->
             when {
                 "new" in k || "added" in k || "what's in" in k -> 0
                 "fix" in k -> 1

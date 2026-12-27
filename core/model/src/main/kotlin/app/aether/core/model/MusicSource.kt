@@ -145,6 +145,21 @@ interface CopySource {
     /** Whether it can be asked at all just now (it isn't resting after failing or being asked too often). */
     val ready: Boolean get() = true
 
+    /**
+     * Its place in line, lowest first: the files on the phone ([PRIORITY_PHONE]) before the listener's
+     * added sources ([PRIORITY_ADDED], among themselves in the order they were added). The song's own
+     * source (YouTube Music) is no copy source: it is what plays at once, and what's left when none has it.
+     */
+    val priority: Int get() = PRIORITY_ADDED
+
+    /** Whether asking costs nothing on the network (a file on the phone): asked even on mobile data and the saver. */
+    val onPhone: Boolean get() = false
+
+    companion object {
+        const val PRIORITY_PHONE = 0
+        const val PRIORITY_ADDED = 100
+    }
+
     /** The stream of an exact copy of [track], when this source has one; null when it hasn't, or can't say. */
     suspend fun exactCopy(track: Track): Stream?
 }

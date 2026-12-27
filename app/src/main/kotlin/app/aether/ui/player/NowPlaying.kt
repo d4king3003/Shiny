@@ -232,7 +232,9 @@ fun NowPlaying(player: DragState, onClose: () -> Unit, menu: (@Composable () -> 
             content = {
                 // The cover's light, far behind everything. A few dozen
                 // pixels of the cover, blurred once and cached, stretched over the screen.
-                SoftArt(track.artwork, Modifier.fillMaxSize().alpha(0.34f), px = 32)
+                // Opaque underneath, with liquid glass too: only the blurred cover shows, never the page behind.
+                Box(Modifier.fillMaxSize().background(Color.Black))
+                SoftArt(track.artwork, Modifier.fillMaxSize().alpha(0.45f), px = 32)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.2f), 0.5f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black)))
                 // A video, as itself, where the print stands: under a sheet or the lyrics it holds its picture.
                 videos.toList().forEach { slot ->
@@ -430,10 +432,14 @@ private fun Song(track: Track, state: PlaybackState, onArtist: () -> Unit, onAlb
             PlaybackStatus.LOADING, PlaybackStatus.BUFFERING -> GridDots(size = 12.dp, grid = 3)
             PlaybackStatus.ERROR -> FailedLine(state, TextAlign.Center)
             else -> {
-                val measured = quality(state.heard)
+                // What the player measured, as its badge (a touch opens the whole chain); the route and the source beside it.
                 val route = if (state.bitPerfect) "Bit-perfect hacia ${state.outputDevice ?: "USB DAC"}" else null
                 val source = from?.let { "De $it" }
-                listOfNotNull(measured, route, source).joinToString("   ·   ").takeIf { it.isNotEmpty() }?.let { Txt(it, Type.Label, color = if (state.bitPerfect) Ink.White else Ink.Dim, upper = true, maxLines = 1) }
+                AudioBadges()
+                listOfNotNull(route, source).joinToString("   ·   ").takeIf { it.isNotEmpty() }?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Txt(it, Type.Label, color = if (state.bitPerfect) Ink.White else Ink.Dim, upper = true, maxLines = 1)
+                }
             }
         }
     }

@@ -25,7 +25,7 @@ import app.aether.core.designsystem.theme.Ink
  * hairline marks, its Fill for play, pause, skip and a liked heart: one family, drawn by one hand);
  * the rooms' own marks on the tab bar (Listen, Discover, Library) and the gear stay AETHER's.
  */
-enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash, Qr, Refresh, Speaker, Spark }
+enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Heart, HeartFilled, Queue, Lyrics, More, Down, Back, Search, Close, Plus, Check, Download, Listen, Discover, Library, Profile, Gear, Share, Video, Forward, Edit, Trash, Qr, Refresh, Speaker, Spark, Spatial }
 
 @Composable
 fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = Ink.White, weight: Float = 1.4f) {
@@ -192,6 +192,16 @@ fun Icon(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 22.dp, color: C
                 quadraticTo(11f * u, 11f * u, 12f * u, 2.5f * u)
                 close()
             }, color)
+            Glyph.Spatial -> {
+                // A point of sound and its waves going out to both sides: sound all around.
+                drawCircle(color, 1.8f * u, p(12f, 12f))
+                for (r in listOf(5f, 8.8f)) {
+                    val tl = p(12f - r, 12f - r)
+                    val sz = Size(2 * r * u, 2 * r * u)
+                    drawArc(color, 140f, 80f, false, tl, sz, style = stroke)
+                    drawArc(color, -40f, 80f, false, tl, sz, style = stroke)
+                }
+            }
             Glyph.Trash -> {
                 drawRoundRect(color, p(4f, 5f), Size(16f * u, 2.2f * u), androidx.compose.ui.geometry.CornerRadius(1f * u))
                 drawRoundRect(color, p(9.5f, 2.8f), Size(5f * u, 2.6f * u), androidx.compose.ui.geometry.CornerRadius(1f * u))

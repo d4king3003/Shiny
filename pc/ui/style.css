@@ -705,8 +705,9 @@ svg .solid { fill: currentColor; stroke: none; }
 .bar {
   z-index: 4;
   left: 226px; right: 14px; bottom: 12px;
-  height: 78px;
+  height: 84px;
   grid-template: 46px 18px / minmax(0, 1fr) minmax(260px, 1.35fr) minmax(0, 1fr);
+  padding-bottom: 6px !important;
   gap: 0 24px;
   align-content: center;
   padding: 0 22px 0 16px;
@@ -717,7 +718,14 @@ svg .solid { fill: currentColor; stroke: none; }
 }
 .bar .now { grid-row: 1 / 3; }
 .bar .keys { grid-column: 2; grid-row: 1; justify-content: center; gap: 14px; }
-.bar .time { grid-column: 2; grid-row: 2; }
+.bar .time { grid-column: 2; grid-row: 2; position: relative; }
+/* Under the timeline: "Mejorando la calidad" while the song opens, then what it plays in. */
+.under-bar { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 0 4px;
+  border: none; background: none; color: rgba(255,255,255,0.75); font: 500 10px/1 "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; transition: opacity 0.35s; }
+.under-bar.dim { color: var(--soft); }
+.under-bar svg.wave { width: 13px; height: 11px; flex: none; }
+.under-bar.up svg.wave { opacity: 0.5; animation: under-breathe 1.4s ease-in-out infinite; }
+@keyframes under-breathe { 50% { opacity: 1; } }
 .bar .ends { grid-column: 3; grid-row: 1 / 3; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .keys button { display: grid; place-items: center; }
 .keys svg { width: 20px; height: 20px; }
@@ -921,18 +929,79 @@ button.now { border: none; background: none; color: inherit; font: inherit; text
 @media (prefers-reduced-motion: reduce) { .desk-light { animation: none; } }
 
 /* The quality of your own files: a lossless wave and its word, as the file itself says. */
-.hq { display: inline-flex; align-items: center; gap: 4px; height: 15px; margin-right: 6px; padding: 0 5px; border-radius: 4px; vertical-align: 1px;
-  background: color-mix(in srgb, var(--glow) 20%, transparent); color: var(--glow); font: 700 9px "Segoe UI", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
-.hq.hi { background: var(--glow); color: #0b0b0b; }
-.hq svg { width: 13px; height: 7px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hq { display: inline-flex; align-items: center; gap: 3px; height: 15px; margin-right: 7px; vertical-align: -2px;
+  color: currentColor; font: 600 11px "Segoe UI", sans-serif; letter-spacing: 0; white-space: nowrap; }
+.hq svg.wave { width: 15px; height: 13px; flex: none; }
 .bar .now .words span.artist-line { display: flex; align-items: center; min-width: 0; }
 .bar .now .words span.hq-mark { flex: none; display: flex; }
 .bar .now .words span.hq-mark[hidden] { display: none; }
 .hq-mark .hq { margin-right: 7px; }
 .hq-now { display: flex; align-items: center; gap: 2px; margin: 8px 0 0; color: var(--soft); font-size: 12.5px; letter-spacing: 0.02em; }
 .hq-now[hidden] { display: none; }
-.hq-now .hq { height: 18px; font-size: 10px; padding: 0 7px; }
-.hq-now .hq svg { width: 15px; height: 8px; }
+.hq-now .hq { height: 18px; font-size: 12px; }
+.hq-now { flex-wrap: wrap; gap: 8px; }
+.chain { height: 24px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,0.06);
+  color: var(--soft); font: 600 10.5px/1 inherit; letter-spacing: 0.08em; cursor: pointer; backdrop-filter: blur(12px); }
+.chain:hover { border-color: rgba(255,255,255,0.22); }
+.chain.lit { color: var(--ink); border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.12); }
+.chain:has(svg.wave) { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 12px 0 9px; border-radius: 9px;
+  font: 500 12.5px "Segoe UI", sans-serif; letter-spacing: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
+.chain svg.wave { width: 18px; height: 15px; flex: none; }
+.album-quality svg.wave, .card .q svg.wave { width: 16px; height: 13px; vertical-align: -2px; margin-right: 4px; }
+.chain.dim { opacity: 0.55; }
+.chain-from { color: var(--soft); font-size: 12px; }
+.chain-head { margin: 18px 0 6px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
+.chain-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; font-size: 14px; }
+.chain-rows dt { color: var(--soft); }
+.chain-rows dd { margin: 0; overflow-wrap: anywhere; }
+.chain-box .keys-row { margin-bottom: 0; }
+.local-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 0 0 22px; }
+.local-albums .chain-head { grid-column: 1 / -1; margin: 6px 0 0; }
+.local-album { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 8px; border-radius: 14px;
+  border: 1px solid var(--line); background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.local-album:hover { border-color: rgba(255,255,255,0.22); }
+.local-album img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--glass); }
+.local-album div { display: flex; flex-direction: column; min-width: 0; }
+.local-album strong, .local-album span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-album span { color: var(--soft); font-size: 13px; }
+.album-quality:empty { display: none; }
+.album-pill { margin-top: 2px; }
+/* The card's own span rule (two clamped lines) must not reach the mark: it stays one small line at any window size. */
+.sleeve-mark, .vinyl .sleeve > .sleeve-mark, .card .sleeve-mark { position: absolute; left: 7px; bottom: 7px; z-index: 2; width: auto; height: auto;
+  display: block; overflow: visible; -webkit-line-clamp: unset; }
+.sleeve-mark .album-pill, .card .sleeve-mark .album-pill { display: inline-flex; align-items: center; width: max-content; max-width: none; white-space: nowrap; overflow: visible; -webkit-line-clamp: unset;
+  height: 18px; margin: 0; padding: 0 7px 0 5px; gap: 3px; border-radius: 6px; font: 600 9.5px "Segoe UI", sans-serif; line-height: 1; color: #fff;
+  background: rgba(30,30,30,0.28); backdrop-filter: blur(10px) saturate(1.5); border: 1px solid rgba(255,255,255,0.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 8px rgba(0,0,0,0.25); }
+.sleeve-mark .album-pill svg.wave { width: 12px; height: 10px; margin: 0; flex: none; }
+.sleeve-mark .album-pill:not([role]) { pointer-events: none; cursor: inherit; }
+.d-hq[hidden] { display: none; }
+.d-hq { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 5px; margin-top: 4px; }
+.d-hq .chain, .d-hq .chain:has(svg.wave) { display: inline-flex; align-items: center; height: 19px; padding: 0 7px 0 6px; font: 600 10px/1 "Segoe UI", sans-serif;
+  letter-spacing: 0.04em; white-space: nowrap; gap: 3px; border-radius: 7px; }
+.d-hq .chain svg.wave { width: 13px; height: 10px; }
+.d-hq .chain.spatial-pill svg.spatial-mark { width: 12px; height: 10px; }
+.d-hq .chain { backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); background: rgba(0,0,0,0.28); }
+.chain.spatial-pill { display: inline-flex; align-items: center; gap: 5px; }
+.chain.spatial-pill svg.spatial-mark { width: 17px; height: 14px; flex: none; fill: none; stroke: currentColor; }
+.chain.spatial-pill svg.spatial-mark circle { fill: currentColor; stroke: none; }
+.quality-window { width: 250px; padding: 22px 0 0; border-radius: 18px; text-align: center; color: var(--ink);
+  background: rgba(40, 38, 42, 0.72); backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 30px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12); animation: menu-in 0.25s cubic-bezier(.2, .9, .3, 1);
+  display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.quality-mark svg.wave { width: 46px; height: 38px; }
+.quality-window strong { margin-top: 10px; font-size: 15px; }
+.quality-window > span { margin-top: 3px; color: var(--soft); font-size: 12.5px; }
+.quality-keys { display: flex; flex-direction: column; width: 100%; margin-top: 16px; }
+.quality-keys button { padding: 11px; border: 0; border-top: 1px solid rgba(255,255,255,0.12); background: transparent; color: var(--ink); font: 500 14px "Segoe UI", sans-serif; cursor: pointer; }
+.quality-keys button:hover { background: rgba(255,255,255,0.06); }
+.quality-keys button:last-child { font-weight: 700; }
+.local-album-head { display: flex; gap: 22px; align-items: flex-end; margin: 18px 0 6px; }
+.local-album-head img { width: 168px; height: 168px; border-radius: 12px; object-fit: cover; background: var(--glass); }
+.local-album-head h2 { font-size: 34px; margin: 0 0 6px; }
+.local-album-head span { color: var(--soft); }
+.card .q { display: inline-flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album-quality { white-space: pre; overflow: hidden; text-overflow: ellipsis; margin: 6px 0 0; color: var(--ink); font-size: 13px; letter-spacing: 0.04em; }
 .folders { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
 .folder { display: inline-flex; align-items: center; gap: 8px; max-width: 420px; height: 30px; padding: 0 6px 0 12px; border-radius: 15px; background: var(--glass); color: var(--soft); font-size: 12.5px; }
 .folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

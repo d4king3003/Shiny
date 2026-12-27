@@ -270,6 +270,25 @@ fun SettingsScreen() {
         item {
             Section("III", "Sonido") {
                 Toggle("Ahorro de datos", "Gasta menos datos, con menos calidad.", efficient) { settings.setEfficient(!efficient) }
+                // The most each network may carry: lossless copies from the listener's sources only within it.
+                // Files on the phone cost nothing and always play as they are.
+                val capWifi by settings.capWifi.collectAsStateWithLifecycle()
+                val capMobile by settings.capMobile.collectAsStateWithLifecycle()
+                val caps = app.aether.core.model.QualityCap.entries
+                Choice(
+                    title = "Calidad máxima con Wi-Fi",
+                    detail = "Lossless y Hi-Res vienen de tus fuentes. Los archivos del teléfono suenan siempre a su calidad.",
+                    options = caps.map { it.label },
+                    selected = caps.indexOf(capWifi),
+                    onSelect = { settings.setCapWifi(caps[it]) },
+                )
+                Choice(
+                    title = "Calidad máxima con datos móviles",
+                    detail = null,
+                    options = caps.map { it.label },
+                    selected = caps.indexOf(capMobile),
+                    onSelect = { settings.setCapMobile(caps[it]) },
+                )
                 val djAutomix by settings.djAutomix.collectAsStateWithLifecycle()
                 Toggle(
                     "Automix DJ",
@@ -299,6 +318,21 @@ fun SettingsScreen() {
                     options = steps.map { if (it == 0) "No" else "+$it dB" },
                     selected = steps.indexOf(boost.bassDb).coerceAtLeast(0),
                     onSelect = { settings.setSoundBoost(boost.copy(bassDb = steps[it])) },
+                )
+                val stereoBadge by settings.stereoBadge.collectAsStateWithLifecycle()
+                Toggle(
+                    "Insignia STEREO",
+                    "En el reproductor, cuando no suena en Dolby Atmos ni en audio espacial.",
+                    stereoBadge,
+                ) { settings.setStereoBadge(!stereoBadge) }
+                // Off, every sample passes as it came (and bit-perfect stays bit-perfect).
+                val width by settings.stereoWidth.collectAsStateWithLifecycle()
+                Choice(
+                    title = "Estéreo amplio",
+                    detail = "Abre el sonido hacia los lados. Apagado, suena tal cual.",
+                    options = listOf("No", "Poco", "Medio", "Mucho"),
+                    selected = width,
+                    onSelect = { settings.setStereoWidth(it) },
                 )
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Words(

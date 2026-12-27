@@ -462,11 +462,13 @@ pub struct Mix {
     pub ended: bool,
     /// An armed transition began: the song coming in is now the one shown.
     pub started: bool,
+    /// Stereo widening, 0 (off: every sample as it came) to 1 (the sides doubled).
+    pub width: f32,
 }
 
 impl Mix {
     pub fn new() -> Mix {
-        Mix { a: None, b: None, fade: None, armed: None, eq: Eq::new(), ended: false, started: false }
+        Mix { a: None, b: None, fade: None, armed: None, eq: Eq::new(), ended: false, started: false, width: 0.0 }
     }
 
     /// Clears everything for a new song.
@@ -587,13 +589,15 @@ pub struct Mixer {
     ear: Kicks,
     block: Vec<f32>,
     at: usize,
+    /// The width heard in the last block.
+    width: f32,
 }
 
 const BLOCK: usize = 1024;
 
 impl Mixer {
     pub fn new(mix: Arc<Mutex<Mix>>, level: Arc<AtomicU32>, kicks: Arc<AtomicU32>) -> Mixer {
-        Mixer { mix, level, kicks, ear: Kicks::new(), block: Vec::with_capacity(BLOCK * 2), at: 0 }
+        Mixer { mix, level, kicks, ear: Kicks::new(), block: Vec::with_capacity(BLOCK * 2), at: 0, width: 0.0 }
     }
 
     fn fill(&mut self) {
@@ -602,8 +606,12 @@ impl Mixer {
         let mut energy = 0.0f32;
         {
             let mut m = self.mix.lock().unwrap();
-            for _ in 0..BLOCK {
+            // The width glides to where it's set over this block, so a change never clicks.
+            let (from, to) = (self.width, m.width);
+            for i in 0..BLOCK {
                 let (l, r) = m.frame();
+                let w = from + (to - from) * i as f32 / BLOCK as f32;
+                let (l, r) = if w > 0.0 { widen(l, r, w) } else { (l, r) };
                 // A soft knee instead of hard clipping, should the bands push past full scale.
                 let (l, r) = (soft(l), soft(r));
                 energy += l * l + r * r;
@@ -616,7 +624,17 @@ impl Mixer {
             }
         }
         self.level.store((energy / (BLOCK * 2) as f32).sqrt().to_bits(), Ordering::Relaxed);
+        self.width = self.mix.lock().unwrap().width;
     }
+}
+
+/// The sides raised by [w] (mid and side apart), and all of it lowered as it widens so it can't clip.
+#[inline]
+fn widen(l: f32, r: f32, w: f32) -> (f32, f32) {
+    let mid = (l + r) * 0.5;
+    let side = (l - r) * 0.5 * (1.0 + w);
+    let gain = 1.0 / (1.0 + w * 0.5);
+    ((mid + side) * gain, (mid - side) * gain)
 }
 
 #[inline]

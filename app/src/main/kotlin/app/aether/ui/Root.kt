@@ -212,6 +212,8 @@ fun AetherRoot(container: Container, playBoot: Boolean, systemReducesMotion: Boo
                 }
             }
             if (rising) RisingWordmark(rise, arrival.masthead)
+            // What's new waits for the opening film to finish (and never stands over the welcome).
+            if (onboarded && stage == Stage.App && !filmShown) WhatsNew()
         }
     }
 }

@@ -10,13 +10,13 @@ import app.aether.core.model.Stream
 import app.aether.core.model.StreamPurpose
 import app.aether.core.model.Track
 import app.aether.core.model.CopySource
+import app.aether.core.model.QualityCap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -28,14 +28,17 @@ import kotlinx.coroutines.flow.asStateFlow
  * The sources AETHER knows, routed by id: `ytm:…` goes to YouTube Music, `local:…` to the phone.
  * [primary] fills Home, Explore and search. Screens never hold a source themselves.
  *
- * For listening, the listener's own sources ([CopySource]: the addons they added) are asked first for
- * an exact copy of a song from another source (architecture.md §4, PODIUM's preferred sources): all of
- * them together within [COPY_BUDGET_MS], in the listener's order; the first copy found plays in the
- * song's place, and stays chosen for as long as the song plays, so its every read is the same file.
- * When none has it, the song's own source plays it as ever. When they're slow, the song begins from its
- * own source and the search goes on: a copy that turns up is offered to the player ([lateCopies]), which
- * carries the song over to it mid-song (PODIUM's D-92), and is the song's copy from its next play. A
- * song kept on the phone is always its own source's audio.
+ * For listening, the listener's own sources ([CopySource]) are asked for an exact copy of a song from
+ * another source (architecture.md §4, PODIUM's preferred sources), in order of [CopySource.priority]:
+ * the files on the phone first, then the addons they added, in the order they added them.
+ *
+ * Play starts at once (the quality upgrade, PODIUM's D-92): a lossless file on the phone answers before
+ * a note plays and is played from the start; the network sources are asked together in the background
+ * while the song begins from its own source (YouTube Music, or its cache). A copy that turns up is
+ * offered to the player ([lateCopies]), which carries the song over to it where the music is, and it is
+ * the song's copy from its next play. A copy, once chosen, stays chosen while the song plays, so its
+ * every read is the same file. How far the network may go is the [cap] of the network the phone is on
+ * (Wi-Fi or mobile data, Ajustes → Sonido). A song kept on the phone is always its own source's audio.
  */
 class SourceManager(sources: List<MusicSource>, primaryId: String, private val now: () -> Long = System::currentTimeMillis) {
     private val byId = java.util.concurrent.ConcurrentHashMap(sources.associateBy { it.id })
@@ -71,6 +74,9 @@ class SourceManager(sources: List<MusicSource>, primaryId: String, private val n
     /** Which of the listener's own sources a song is playing from, when it isn't the song's own source. */
     val served: StateFlow<Map<MediaId, String>> = _served.asStateFlow()
 
+    /** The most the current network may carry: the listener's cap for Wi-Fi or for mobile data. */
+    @Volatile var cap: () -> QualityCap = { QualityCap.HI_RES }
+
     /** A source the listener added (by its address) joins the others. */
     fun register(source: MusicSource) {
         byId[source.id] = source
@@ -88,49 +94,82 @@ class SourceManager(sources: List<MusicSource>, primaryId: String, private val n
     fun of(sourceId: String): MusicSource? = byId[sourceId]
 
     /**
-     * The audio for [id]. For [StreamPurpose.LISTEN] with the whole [track] known, an exact copy from
-     * the listener's own sources is looked for first (not on the data saver); without the track, the
-     * copy already chosen for it, if any. Keeping is always the song's own source.
+     * The audio for [id]. For [StreamPurpose.LISTEN] with the whole [track] known, a lossless file on
+     * the phone that is the very recording plays from the start; otherwise the song's own source plays at
+     * once and the network sources are asked in the background (not on the saver, nor past the [cap]).
+     * Without the track, the copy already chosen for it, if any. Keeping is always the song's own source.
      */
     suspend fun stream(id: MediaId, efficient: Boolean, purpose: StreamPurpose = StreamPurpose.LISTEN, track: Track? = null): Outcome<Stream> {
         val own = of(id) ?: return Outcome.Err(SourceError.NotFound("source"))
+        val cap = cap()
+        val light = efficient || cap == QualityCap.SAVER
         if (purpose == StreamPurpose.LISTEN && own !is CopySource) {
             copies[id]?.let { chosen ->
-                // Read again mid-song, it's the same copy; asked afresh for a new play, an expired one is let go.
-                if (track == null || (chosen.expiresAtMs ?: Long.MAX_VALUE) > now() + 60_000) return Outcome.Ok(chosen)
+                // Read again mid-song, it's the same copy; asked afresh for a new play, one that expired or
+                // no longer fits the network the phone is on is let go.
+                if (track == null) return Outcome.Ok(chosen)
+                val fresh = (chosen.expiresAtMs ?: Long.MAX_VALUE) > now() + 60_000
+                if (fresh && (fromPhone(chosen) || (!light && cap.fits(chosen)))) return Outcome.Ok(chosen)
                 forgetCopy(id)
             }
-            if (track != null && !efficient) copyOf(track)?.let { return Outcome.Ok(it) }
+            if (track != null) copyOf(track, cap, light)?.let { return Outcome.Ok(it) }
         }
-        return own.stream(id, efficient)
+        return own.stream(id, light)
     }
 
-    private suspend fun copyOf(track: Track): Stream? {
-        val askable = all.filterIsInstance<CopySource>().filter { it.ready }
+    /** Only the phone's own files: a lossless file of [track] that is its very recording, chosen for it. */
+    suspend fun phoneCopy(id: MediaId, track: Track?): Stream? {
+        copies[id]?.takeIf { fromPhone(it) }?.let { return it }
+        if (track == null) return null
+        val phone = all.filterIsInstance<CopySource>().filter { it.ready && it.onPhone }.sortedBy { it.priority }
+        val found = find(track, phone, cap()) ?: return null
+        choose(id, found)
+        return found
+    }
+
+    /** The copy sources that may be asked now, in their order: the phone's always, the network's within [cap]. */
+    private fun askable(cap: QualityCap, light: Boolean): List<CopySource> =
+        all.filterIsInstance<CopySource>()
+            .filter { it.ready && (it.onPhone || (!light && cap.networkCopies)) }
+            .sortedBy { it.priority }
+
+    private suspend fun copyOf(track: Track, cap: QualityCap, light: Boolean): Stream? {
+        val askable = askable(cap, light)
         if (askable.isEmpty()) return null
-        // One that turned up too late for an earlier play is this play's from its start.
+        // One that turned up too late for an earlier play is this play's from its start, if it still fits.
         late.remove(track.id)?.let { found ->
-            if ((found.expiresAtMs ?: Long.MAX_VALUE) > now() + 60_000) {
+            if ((found.expiresAtMs ?: Long.MAX_VALUE) > now() + 60_000 && (fromPhone(found) || (!light && cap.fits(found)))) {
                 choose(track.id, found)
                 return found
             }
         }
         misses[track.id]?.let { until -> if (now() < until) return null else misses.remove(track.id) }
-        val search = searching.computeIfAbsent(track.id) { background.async { find(track, askable) } }
-        val found = withTimeoutOrNull(COPY_BUDGET_MS) { search.await() }
-        if (found != null) {
-            searching.remove(track.id)
+
+        // The phone's own files answer before a note plays: the song is played from one from its start.
+        val (phone, network) = askable.partition { it.onPhone }
+        find(track, phone, cap)?.let { found ->
             choose(track.id, found)
             return found
         }
-        if (search.isCompleted) {
-            // Only "none of them has it" is remembered.
-            searching.remove(track.id)
+        if (network.isEmpty()) {
             misses[track.id] = now() + MISS_MS
             return null
         }
-        // Still being asked: the song begins from its own source, and a copy that turns up is offered
-        // to the player to go over to.
+
+        // The network's are asked in the background: the song begins from its own source at once.
+        val search = searching.computeIfAbsent(track.id) { background.async { find(track, network, cap) } }
+        if (search.isCompleted) {
+            // Asked earlier (the song was made ready ahead of its turn) and answered: that answer, now.
+            searching.remove(track.id)
+            val found = runCatching { search.await() }.getOrNull()
+            if (found != null) {
+                choose(track.id, found)
+                return found
+            }
+            // Only "none of them has it" is remembered.
+            misses[track.id] = now() + MISS_MS
+            return null
+        }
         background.launch {
             val copy = runCatching { search.await() }.getOrNull()
             searching.remove(track.id)
@@ -144,14 +183,18 @@ class SourceManager(sources: List<MusicSource>, primaryId: String, private val n
         return null
     }
 
-    /** The listener's sources in their order, until one has the very recording. */
-    private suspend fun find(track: Track, askable: List<CopySource>): Stream? {
+    /** The given sources in their order, until one has the very recording within [cap]. */
+    private suspend fun find(track: Track, askable: List<CopySource>, cap: QualityCap): Stream? {
         for (source in askable) {
-            val copy = runCatching { source.exactCopy(track) }.getOrNull()
-            if (copy != null) return copy.copy(servedBy = copy.servedBy ?: source.name)
+            val copy = runCatching { source.exactCopy(track) }.getOrNull() ?: continue
+            if (!source.onPhone && !cap.fits(copy)) continue
+            return copy.copy(servedBy = copy.servedBy ?: source.name)
         }
         return null
     }
+
+    /** Whether [copy] is a file on the phone (it costs no data, so no cap holds it back). */
+    private fun fromPhone(copy: Stream): Boolean = copy.url.startsWith("content:") || copy.url.startsWith("file:")
 
     private fun choose(id: MediaId, copy: Stream) {
         copies[id] = copy
@@ -203,9 +246,6 @@ class SourceManager(sources: List<MusicSource>, primaryId: String, private val n
     }
 
     companion object {
-        /** All of the listener's sources together may take this long before the song's own source plays it. */
-        const val COPY_BUDGET_MS = 5_000L
-
         /** A song none of them had is looked for again after this. */
         const val MISS_MS = 30 * 60_000L
 
@@ -414,6 +454,16 @@ class Settings(context: Context) {
         _soundBoost.value = boost
     }
 
+    private val _stereoBadge = flag(STEREO_BADGE, true)
+    /** The player shows STEREO, dimmed, when the music isn't spatial; off, the badge shows only when it is. */
+    val stereoBadge: StateFlow<Boolean> = _stereoBadge.asStateFlow()
+    fun setStereoBadge(on: Boolean) = set(STEREO_BADGE, on, _stereoBadge)
+
+    private val _stereoWidth = MutableStateFlow(prefs.getInt(STEREO_WIDTH, 0).coerceIn(0, 3))
+    /** Stereo widening, in steps: 0 off (the sound as it came), up to 3. */
+    val stereoWidth: StateFlow<Int> = _stereoWidth.asStateFlow()
+    fun setStereoWidth(step: Int) { val s = step.coerceIn(0, 3); prefs.edit().putInt(STEREO_WIDTH, s).apply(); _stereoWidth.value = s }
+
     private val _chartsCountry = MutableStateFlow(prefs.getString(CHARTS_COUNTRY, null))
     val chartsCountry: StateFlow<String?> = _chartsCountry.asStateFlow()
 
@@ -436,6 +486,20 @@ class Settings(context: Context) {
     fun setHaptics(on: Boolean) = set(HAPTICS, on, _haptics)
     fun setReduceMotion(on: Boolean) = set(REDUCE_MOTION, on, _reduceMotion)
     fun setEfficient(on: Boolean) = set(EFFICIENT, on, _efficient)
+
+    private fun cap(key: String) = MutableStateFlow(
+        prefs.getString(key, null)?.let { saved -> QualityCap.entries.firstOrNull { it.name == saved } } ?: QualityCap.HI_RES,
+    )
+
+    private val _capWifi = cap(CAP_WIFI)
+    /** The most a Wi-Fi network may carry. Everything, until the listener sets less. */
+    val capWifi: StateFlow<QualityCap> = _capWifi.asStateFlow()
+    fun setCapWifi(cap: QualityCap) { prefs.edit().putString(CAP_WIFI, cap.name).apply(); _capWifi.value = cap }
+
+    private val _capMobile = cap(CAP_MOBILE)
+    /** The most the mobile data may carry. Everything, until the listener sets less. */
+    val capMobile: StateFlow<QualityCap> = _capMobile.asStateFlow()
+    fun setCapMobile(cap: QualityCap) { prefs.edit().putString(CAP_MOBILE, cap.name).apply(); _capMobile.value = cap }
     fun setSimpleGlass(on: Boolean) = set(SIMPLE_GLASS, on, _simpleGlass)
     fun setTimedLyrics(on: Boolean) = set(TIMED_LYRICS, on, _timedLyrics)
     fun setArtistArt(on: Boolean) = set(ARTIST_ART, on, _artistArt)
@@ -475,6 +539,10 @@ class Settings(context: Context) {
         const val HAPTICS = "haptics"
         const val REDUCE_MOTION = "reduce_motion"
         const val EFFICIENT = "efficient"
+        const val CAP_WIFI = "quality_cap_wifi"
+        const val STEREO_WIDTH = "stereo_width"
+        const val STEREO_BADGE = "stereo_badge"
+        const val CAP_MOBILE = "quality_cap_mobile"
         const val SIMPLE_GLASS = "simple_glass"
         const val IN_COLOUR = "in_colour"
         const val TIMED_LYRICS = "timed_lyrics"
