@@ -527,7 +527,7 @@
     $("d-lists").classList.toggle("lit", !!mine && !!song);
     $("d-lists").hidden = !song && mine === "all";
     if (!mine) return;
-    // Your lossless albums right after your likes, as in the library; shown again once their quality is read.
+    // Your albums right after your likes, as in the library; shown again once their quality is read.
     const albums = window.shiny.albums?.(() => { if (mine === "all") lists("all"); }) ?? [];
     const all = [{ id: "likes", title: "Me gusta", songs: window.shiny.likes() }, ...albums, ...window.shiny.lists()];
     const many = (n) => (n === 1 ? "1 canción" : `${n} canciones`);
@@ -537,6 +537,8 @@
     box.scrollTop = 0;
   }
   $("d-lists").addEventListener("click", () => lists(!mine ? "all" : mine !== "all" ? "all" : null));
+  // A change to the library (an album added, a list made, a like) shows at once in the lists open here.
+  window.addEventListener("shiny-library", () => { if (mine && !$("d-mine").hidden) lists(mine); });
 
   /** Other songs to follow this one: from its radio, those not already in the list first. */
   $("d-refresh").addEventListener("click", async () => {

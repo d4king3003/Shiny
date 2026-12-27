@@ -28,10 +28,11 @@
   let eq = read();
   let fade = Number(localStorage.getItem("shiny.crossfade") ?? 0);
   let automix = localStorage.getItem("shiny.automix") === "1";
-  // The most a song plays at from your own files (0 as it comes, 1 Lossless, 2 Hi-Res), how much wider
-  // the stereo is made (0–3), and whether a plain STEREO mark is shown.
-  const CAPS = ["Alta", "Lossless", "Hi-Res"], WIDTHS = ["No", "Poco", "Medio", "Mucho"];
-  let cap = Number(localStorage.getItem("shiny.qualityCap") ?? 2);
+  // Whether your own lossless files play in place of YouTube (the player's cap: 0 never, 2 any file;
+  // an old "Lossless only" choice counts as on), how much wider the stereo is made (0–3), and whether
+  // a plain STEREO mark is shown.
+  const WIDTHS = ["No", "Poco", "Medio", "Mucho"];
+  let cap = Number(localStorage.getItem("shiny.qualityCap") ?? 2) > 0 ? 2 : 0;
   let width = Number(localStorage.getItem("shiny.stereoWidth") ?? 0);
   let stereoBadge = localStorage.getItem("shiny.stereoBadge") !== "0";
 
@@ -228,9 +229,16 @@
       row.append(words, keys);
       return row;
     };
-    const capRow = choice("Calidad máxima", "Si tienes en tus carpetas el archivo lossless de una canción (la misma grabación: mismo título y versión, mismo artista y ±3 s de duración), suena ese en vez del de YouTube. Alta: siempre el de YouTube. Lossless: hasta 16 bits y 48 kHz. Hi-Res: cualquiera.", CAPS, () => cap, (i) => {
-      cap = i; localStorage.setItem("shiny.qualityCap", String(i)); invoke("set_quality_cap", { cap: i }).catch(() => {});
-    });
+    const capRow = el("div", "setting"), capWords = el("div");
+    capWords.append(el("strong", null, "Lossless y Hi-Res de tus archivos"), el("p", "aside", "Si tienes en tus carpetas el FLAC, ALAC o WAV de una canción, suena ese en vez del de YouTube. Tiene que ser la misma grabación: mismo título y versión, mismo artista y ±3 s de duración. Shiny mide el archivo: más de 16 bits o más de 48 kHz es Hi-Res; si no, Lossless. Apagado, siempre suena YouTube."));
+    const capKey = pill(cap ? "Activado" : "Desactivado", () => {
+      cap = cap ? 0 : 2;
+      localStorage.setItem("shiny.qualityCap", String(cap));
+      invoke("set_quality_cap", { cap }).catch(() => {});
+      capKey.textContent = cap ? "Activado" : "Desactivado";
+      capKey.classList.toggle("lit", !!cap);
+    }, !!cap);
+    capRow.append(capWords, capKey);
     const widthRow = choice("Estéreo amplio", "Separa un poco más la izquierda de la derecha. En No, el sonido sale tal como viene.", WIDTHS, () => width, (i) => {
       width = i; localStorage.setItem("shiny.stereoWidth", String(i)); invoke("set_width", { width: i / 3 }).catch(() => {});
     });

@@ -45,6 +45,7 @@
     unsent = true;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => push(true), 300);
+    window.dispatchEvent(new Event("shiny-library"));
   }
   window.shiny.libraryChanged = libraryChanged;
   async function push(edited) {
@@ -413,6 +414,7 @@
   async function readFiles(again) {
     try { files = await invoke("local_songs", { again }); } catch { return; }
     filesRead = true;
+    window.dispatchEvent(new Event("shiny-library"));
     if (route().name === "library") show(page.scrollTop);
   }
   readFiles(false);
@@ -809,9 +811,13 @@
       const link = el("button", "card make");
       link.append(el("div", "plus", "⇣"), el("strong", null, "Importar lista"));
       link.addEventListener("click", importList);
+      // A folder of your computer, an album or many: its songs join Tus archivos and their albums show here.
       const pc = el("button", "card make");
-      pc.append(el("div", "plus", "⇆"), el("strong", null, "Traer de Shiny PC"));
-      pc.addEventListener("click", async () => { if (await window.shiny.importPc(false)) { lists = read("shiny.lists"); libraryChanged(); show(); } });
+      pc.append(el("div", "plus", "♪"), el("strong", null, "Añadir álbum"));
+      pc.title = "Elige una carpeta de tu computadora con un álbum o varios. Sus canciones entran en Tus archivos y sus álbumes salen aquí, Lossless, Hi-Res o normales.";
+      pc.addEventListener("click", async () => {
+        try { if (await invoke("local_add_folder")) { say("Leyendo la carpeta…"); await readFiles(false); say("Álbum añadido"); } } catch (e) { say(String(e)); }
+      });
       // The liked songs too, as on the phone: four of their covers on the sleeve, the heart while there are none.
       const likedArts = [...new Set(likes.map((s) => s.art).filter(Boolean))].slice(0, 4);
       let likedFill;
@@ -824,9 +830,9 @@
         likedFill.innerHTML = window.ShinyIcons.icon("heartFull");
       }
       const loved = vinylCard("likes", likedFill, likedArts[0], "Tus me gustas", count(likes.length), () => { libraryTab = "likes"; show(); });
-      // Right after them, each album of your files that is all lossless, its mark and numbers under its name.
+      // Right after them, each album of your files: those all lossless first, with their mark in the corner.
       const groups = albumGroups(files.songs);
-      const fine = groups.filter(([name]) => /Lossless/.test(albumLines.get(name) ?? ""));
+      const fine = [...groups].sort(([a], [b]) => !/Lossless/.test(albumLines.get(a) ?? "") - !/Lossless/.test(albumLines.get(b) ?? ""));
       const albumCards = fine.map(([name, list]) => {
         const art = list.find((s) => s.art)?.art;
         const fill = art ? img(art) : el("div", "plus", "♪");
@@ -1988,14 +1994,16 @@
   window.shiny.say = say;
   window.shiny.colourRow = colourRow;
   window.shiny.refresh = () => show(page.scrollTop);
-  /** Your lossless albums, as the library shows them after your likes: [{ id, title, tier, songs }]. [ready] runs once their quality is read. */
-  function losslessAlbums(ready) {
+  /** Your albums, as the library shows them after your likes, the lossless first: [{ id, title, tier, songs }],
+   * [tier] empty for the others. [ready] runs once their quality is read. */
+  function myAlbums(ready) {
     const groups = albumGroups(files.songs);
     if (ready) readAlbumLines(groups, ready);
-    return groups.filter(([name]) => /Lossless/.test(albumLines.get(name) ?? ""))
-      .map(([name, songs]) => ({ id: `local:${name}`, title: name, tier: albumLines.get(name).split("   ·   ")[0], songs }));
+    const tier = (name) => (/Lossless/.test(albumLines.get(name) ?? "") ? albumLines.get(name).split("   ·   ")[0] : "");
+    return groups.map(([name, songs]) => ({ id: `local:${name}`, title: name, tier: tier(name), songs }))
+      .sort((a, b) => !a.tier - !b.tier);
   }
-  Object.assign(window.shiny, { liked, like, likes: () => likes, lists: () => lists, albums: losslessAlbums, plays: () => everyPlay() });
+  Object.assign(window.shiny, { liked, like, likes: () => likes, lists: () => lists, albums: myAlbums, plays: () => everyPlay() });
 
   heart();
   show();
