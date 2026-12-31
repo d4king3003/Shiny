@@ -313,6 +313,8 @@ class AetherApp : Application(), PlaybackEnvironment, SingletonImageLoader.Facto
         super.onCreate()
         CrashNote.keep(this)
         container = Container(this)
+        // The phone's own music is read as the app opens, not when the library is first looked at.
+        if (container.local.hasPermission()) container.local.refresh()
         keepCoversOffline()
         container.accountPlaylists.start()
     }
@@ -364,6 +366,12 @@ class AetherApp : Application(), PlaybackEnvironment, SingletonImageLoader.Facto
     override val transitionsChanged: kotlinx.coroutines.flow.Flow<Unit> get() = merge(container.transitions.changed, container.unmixedPairs.drop(1).map { })
     override fun unmixed(from: MediaId, to: MediaId): Boolean = "${from.value}>${to.value}" in container.unmixedPairs.value
     override val djAutomix: StateFlow<Boolean> get() = container.settings.djAutomix
+    override val output: StateFlow<app.aether.core.model.OutputSettings> get() = container.settings.output
+    override val outputProfiles get() = container.settings.outputProfiles
+    override val replayGain get() = container.settings.replayGain
+    override val focus get() = container.settings.focus
+    override val pauseAtZero get() = container.settings.pauseAtZero
+    override val shinyDecoder get() = container.settings.shinyDecoder
     override val stereoWidth: StateFlow<Float> by lazy {
         container.settings.stereoWidth
             .let { steps -> kotlinx.coroutines.flow.MutableStateFlow(steps.value / 3f).also { out -> container.scope.launch { steps.collect { out.value = it / 3f } } } }

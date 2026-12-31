@@ -277,6 +277,26 @@ class Settings(context: Context) {
     private val _haptics = flag(HAPTICS, true)
     val haptics: StateFlow<Boolean> = _haptics.asStateFlow()
 
+    /** The Shiny film when the app opens; off, it opens straight to the rooms. */
+    private val _bootAnimation = flag("boot_animation", true)
+    val bootAnimation: StateFlow<Boolean> = _bootAnimation.asStateFlow()
+    fun setBootAnimation(on: Boolean) = set("boot_animation", on, _bootAnimation)
+
+    /** The volume keys show Shiny's own volume bar while the app is open, in place of Android's. */
+    private val _volumePanel = flag("volume_panel", false)
+    val volumePanel: StateFlow<Boolean> = _volumePanel.asStateFlow()
+    fun setVolumePanel(on: Boolean) = set("volume_panel", on, _volumePanel)
+
+    /** The volume brought to 0 pauses the music; raised again, it plays on. */
+    private val _pauseAtZero = flag("pause_at_zero", false)
+    val pauseAtZero: StateFlow<Boolean> = _pauseAtZero.asStateFlow()
+    fun setPauseAtZero(on: Boolean) = set("pause_at_zero", on, _pauseAtZero)
+
+    private val _shinyDecoder = flag("shiny_decoder", false)
+    /** Shiny's own decoder (FFmpeg) instead of the phone's. */
+    val shinyDecoder: StateFlow<Boolean> = _shinyDecoder.asStateFlow()
+    fun setShinyDecoder(on: Boolean) = set("shiny_decoder", on, _shinyDecoder)
+
     private val _reduceMotion = flag(REDUCE_MOTION, false)
     val reduceMotion: StateFlow<Boolean> = _reduceMotion.asStateFlow()
 
@@ -446,11 +466,14 @@ class Settings(context: Context) {
     val crossfade: StateFlow<Int> = _crossfade.asStateFlow()
     fun setCrossfade(seconds: Int) { prefs.edit().putInt(CROSSFADE, seconds).apply(); _crossfade.value = seconds }
 
-    private val _soundBoost = MutableStateFlow(app.aether.core.model.SoundBoost(prefs.getInt("boostVolume", 0), prefs.getInt("boostBass", 0)))
+    private val _soundBoost = MutableStateFlow(app.aether.core.model.SoundBoost(prefs.getInt("boostVolume", 0), prefs.getInt("boostBass", 0), prefs.getInt("boostTreble", 0), prefs.getBoolean("boostSoft", false),
+        prefs.getFloat("boostBassHz", app.aether.core.model.SoundBoost.BassHz), prefs.getFloat("boostBassQ", 0.7f),
+        prefs.getFloat("boostTrebleHz", app.aether.core.model.SoundBoost.TrebleHz), prefs.getFloat("boostTrebleQ", 0.7f)))
     /** Extra loudness and bass, for a phone that sounds too soft: the listener's to set (Ajustes → Sonido). */
     val soundBoost: StateFlow<app.aether.core.model.SoundBoost> = _soundBoost.asStateFlow()
     fun setSoundBoost(boost: app.aether.core.model.SoundBoost) {
-        prefs.edit().putInt("boostVolume", boost.volumeDb).putInt("boostBass", boost.bassDb).apply()
+        prefs.edit().putInt("boostVolume", boost.volumeDb).putInt("boostBass", boost.bassDb).putInt("boostTreble", boost.trebleDb).putBoolean("boostSoft", boost.soft)
+            .putFloat("boostBassHz", boost.bassHz).putFloat("boostBassQ", boost.bassQ).putFloat("boostTrebleHz", boost.trebleHz).putFloat("boostTrebleQ", boost.trebleQ).apply()
         _soundBoost.value = boost
     }
 
@@ -463,6 +486,90 @@ class Settings(context: Context) {
     /** Stereo widening, in steps: 0 off (the sound as it came), up to 3. */
     val stereoWidth: StateFlow<Int> = _stereoWidth.asStateFlow()
     fun setStereoWidth(step: Int) { val s = step.coerceIn(0, 3); prefs.edit().putInt(STEREO_WIDTH, s).apply(); _stereoWidth.value = s }
+
+    private val _output = MutableStateFlow(readOutput())
+    /** How the music leaves the phone (Ajustes → Salida de audio). */
+    val output: StateFlow<app.aether.core.model.OutputSettings> = _output.asStateFlow()
+    fun setOutput(o: app.aether.core.model.OutputSettings) {
+        prefs.edit()
+            .putString("out_driver", o.driver.name).putString("out_rate", o.rate.name).putInt("out_fixed", o.fixedHz)
+            .putString("out_allowed", o.allowed.sorted().joinToString(",")).putBoolean("out_sync", o.baseRateSync)
+            .putString("out_format", o.format.name).putString("out_volume", o.volume.name).putInt("out_buffer", o.bufferMs)
+            .putBoolean("out_release", o.releaseOnPause).putBoolean("out_noeq", o.noEqualiser).putBoolean("out_noduck", o.noDucking)
+            .putString("out_resample", o.resample.name).putString("out_dither", o.dither.name).putInt("out_settle", o.settleMs)
+            .apply()
+        _output.value = o
+    }
+    private val _outputProfiles = MutableStateFlow(readProfiles())
+    /** Each output's own driver and switches (altavoz, auriculares, Bluetooth, DAC USB). */
+    val outputProfiles: StateFlow<Map<app.aether.core.model.OutputKind, app.aether.core.model.OutputProfile>> = _outputProfiles.asStateFlow()
+    fun setOutputProfile(kind: app.aether.core.model.OutputKind, p: app.aether.core.model.OutputProfile) {
+        val k = "prof_${kind.name}"
+        prefs.edit().putString("${k}_driver", p.driver.name).putBoolean("${k}_noeq", p.noEqualiser).putBoolean("${k}_noduck", p.noDucking).apply()
+        _outputProfiles.value = _outputProfiles.value + (kind to p)
+    }
+    private fun readProfiles() = app.aether.core.model.OutputKind.entries.associateWith { kind ->
+        val k = "prof_${kind.name}"
+        val d = app.aether.core.model.OutputProfiles.default(kind)
+        // The DAC's profile starts from the single choice there was before outputs had their own.
+        val oldDriver = if (kind == app.aether.core.model.OutputKind.UsbDac) prefs.getString("out_driver", null) else null
+        val driver = prefs.getString("${k}_driver", null) ?: oldDriver
+        app.aether.core.model.OutputProfile(
+            driver = app.aether.core.model.OutputDriver.entries.firstOrNull { it.name == driver } ?: d.driver,
+            noEqualiser = prefs.getBoolean("${k}_noeq", if (kind == app.aether.core.model.OutputKind.UsbDac) prefs.getBoolean("out_noeq", d.noEqualiser) else d.noEqualiser),
+            noDucking = prefs.getBoolean("${k}_noduck", if (kind == app.aether.core.model.OutputKind.UsbDac) prefs.getBoolean("out_noduck", d.noDucking) else d.noDucking),
+        )
+    }
+
+    private val _replayGain = MutableStateFlow(
+        app.aether.core.model.ReplayGain(
+            mode = app.aether.core.model.ReplayGainMode.entries.firstOrNull { it.name == prefs.getString("rg_mode", null) } ?: app.aether.core.model.ReplayGainMode.Off,
+            avoidClipping = prefs.getBoolean("rg_clip", true),
+            preampDb = prefs.getFloat("rg_pre", 0f),
+            untaggedDb = prefs.getFloat("rg_untagged", 0f),
+        ),
+    )
+    /** Replay Gain (Ajustes → Sonido). */
+    val replayGain: StateFlow<app.aether.core.model.ReplayGain> = _replayGain.asStateFlow()
+    fun setReplayGain(r: app.aether.core.model.ReplayGain) {
+        prefs.edit().putString("rg_mode", r.mode.name).putBoolean("rg_clip", r.avoidClipping).putFloat("rg_pre", r.preampDb).putFloat("rg_untagged", r.untaggedDb).apply()
+        _replayGain.value = r
+    }
+
+    private val _focus = MutableStateFlow(
+        app.aether.core.model.FocusRules(
+            short = app.aether.core.model.ShortInterruption.entries.firstOrNull { it.name == prefs.getString("focus_short", null) } ?: app.aether.core.model.ShortInterruption.Lower,
+            resume = prefs.getBoolean("focus_resume", true),
+            pauseOnTakeover = prefs.getBoolean("focus_takeover", true),
+        ),
+    )
+    /** How the music shares the sound with calls and other apps (Ajustes → Sonido). */
+    val focus: StateFlow<app.aether.core.model.FocusRules> = _focus.asStateFlow()
+    fun setFocus(f: app.aether.core.model.FocusRules) {
+        prefs.edit().putString("focus_short", f.short.name).putBoolean("focus_resume", f.resume).putBoolean("focus_takeover", f.pauseOnTakeover).apply()
+        _focus.value = f
+    }
+
+    private fun readOutput(): app.aether.core.model.OutputSettings {
+        val d = app.aether.core.model.OutputSettings()
+        fun <T : Enum<T>> e(key: String, all: Array<T>, def: T): T = prefs.getString(key, null)?.let { n -> all.firstOrNull { it.name == n } } ?: def
+        return d.copy(
+            driver = e("out_driver", app.aether.core.model.OutputDriver.entries.toTypedArray(), d.driver),
+            rate = e("out_rate", app.aether.core.model.OutputRate.entries.toTypedArray(), d.rate),
+            fixedHz = prefs.getInt("out_fixed", d.fixedHz),
+            allowed = prefs.getString("out_allowed", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.toSet() ?: d.allowed,
+            baseRateSync = prefs.getBoolean("out_sync", d.baseRateSync),
+            format = e("out_format", app.aether.core.model.OutputFormat.entries.toTypedArray(), d.format),
+            volume = e("out_volume", app.aether.core.model.OutputVolume.entries.toTypedArray(), d.volume),
+            bufferMs = prefs.getInt("out_buffer", d.bufferMs),
+            releaseOnPause = prefs.getBoolean("out_release", d.releaseOnPause),
+            noEqualiser = prefs.getBoolean("out_noeq", d.noEqualiser),
+            noDucking = prefs.getBoolean("out_noduck", d.noDucking),
+            resample = e("out_resample", app.aether.core.model.ResampleQuality.entries.toTypedArray(), d.resample),
+            dither = e("out_dither", app.aether.core.model.Dither.entries.toTypedArray(), d.dither),
+            settleMs = prefs.getInt("out_settle", d.settleMs),
+        )
+    }
 
     private val _chartsCountry = MutableStateFlow(prefs.getString(CHARTS_COUNTRY, null))
     val chartsCountry: StateFlow<String?> = _chartsCountry.asStateFlow()

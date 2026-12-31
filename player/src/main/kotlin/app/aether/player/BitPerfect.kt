@@ -31,7 +31,7 @@ data class Route(val device: String?, val bitPerfect: Boolean)
  */
 @OptIn(UnstableApi::class)
 @RequiresApi(34)
-internal class BitPerfect(context: Context, private val player: ExoPlayer, private val report: (Route) -> Unit) {
+internal class BitPerfect(context: Context, private val player: ExoPlayer, private val active: () -> Boolean = { true }, private val report: (Route) -> Unit) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private var applied: AudioDeviceInfo? = null
@@ -55,7 +55,8 @@ internal class BitPerfect(context: Context, private val player: ExoPlayer, priva
     fun reconsider() {
         val dac = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
         val format = player.audioFormat
-        if (dac == null || format == null) {
+        // A direct output (Resolución alta, USB exclusiva) has the DAC: this automatic route stands aside.
+        if (dac == null || format == null || !active()) {
             clear()
             report(Route(dac?.productName?.toString(), false))
             return

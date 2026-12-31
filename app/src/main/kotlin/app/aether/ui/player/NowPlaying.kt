@@ -337,7 +337,7 @@ fun NowPlaying(player: DragState, onClose: () -> Unit, menu: (@Composable () -> 
                 GlassCircle(Glyph.Previous, "Anterior", { haptics.strong(); actions.playback.previous() }, Modifier.at(stage.previous), size = stage.key, iconSize = 19.dp, backdrop = null)
                 GlassCircle(Glyph.Next, "Siguiente", { haptics.strong(); actions.playback.next() }, Modifier.at(stage.next), size = stage.key, iconSize = 19.dp, backdrop = null)
                 DragSheet(queueSheet) { QueueSheet(state) }
-                DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
+                DragSheet(outputSheet, OutputSheetHeight) { OutputSheet(onLeave = { outputSheet.hide() }) }
                 menu?.invoke()
               }
                 // The words, full screen over everything; they follow the finger down to go.

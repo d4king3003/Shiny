@@ -197,6 +197,7 @@ internal class PipelineWatch(private val onChange: (AudioPipelineStats?) -> Unit
 
     override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
         stats?.let { set(it.copy(decoder = decoderName)) }
+        app.aether.player.output.OutputStatus.log("Decodificador: $decoderName (${stats?.mimeType ?: "?"})")
     }
 
     override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {

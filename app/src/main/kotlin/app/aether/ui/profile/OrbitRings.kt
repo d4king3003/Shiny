@@ -205,7 +205,7 @@ private const val ArcRadius = 0.40f
 private fun OrbitWords(words: String, angle: () -> Float) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
-    val typeface = remember { ResourcesCompat.getFont(context, R.font.montserrat) }
+    val typeface = remember { ResourcesCompat.getFont(context, R.font.nunito_sans) }
     Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() }) {
         val radius = size.minDimension * OrbitRadius
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

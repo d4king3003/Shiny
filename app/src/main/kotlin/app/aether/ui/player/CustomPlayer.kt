@@ -262,7 +262,7 @@ fun NowPlayingCustom(player: DragState, onClose: () -> Unit, menu: (@Composable 
                 .graphicsLayer { translationY = (1f - small) * size.height; alpha = small },
         )
         DragSheet(queueSheet) { QueueSheet(state) }
-        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet(onLeave = { outputSheet.hide() }) }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(

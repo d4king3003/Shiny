@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(shinyusb C)
+add_library(shinyusb SHARED shinyusb.c)
+target_compile_options(shinyusb PRIVATE -O2 -Wall)
+target_link_libraries(shinyusb log)

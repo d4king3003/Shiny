@@ -242,12 +242,12 @@ fun Skeleton(modifier: Modifier) {
     Box(modifier.translucent(Corners.Medium))
 }
 
-/** Centred: the strapline in spaced capitals, the name large in the serif, and an optional way to see more. */
+/** Centred: the name large (in the serif, or the script where [script]), and an optional way to see more. */
 @Composable
-fun SectionHeading(title: String, modifier: Modifier = Modifier, strapline: String? = null, onMore: (() -> Unit)? = null) {
+fun SectionHeading(title: String, modifier: Modifier = Modifier, strapline: String? = null, onMore: (() -> Unit)? = null, script: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(horizontal = Space.edge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         // No small line over the title ("Para ti, aún sin escuchar"…): the title says enough.
-        Txt(title, Type.Display, align = TextAlign.Center, maxLines = 3)
+        Txt(title, if (script) Type.Headline else Type.Display, align = TextAlign.Center, maxLines = 3)
         if (onMore != null) {
             Spacer(Modifier.height(12.dp))
             GlassPill("Ver todo", trailingIcon = Glyph.Forward, onClick = onMore, small = true)

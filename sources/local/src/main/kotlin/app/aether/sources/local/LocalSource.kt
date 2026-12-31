@@ -89,6 +89,67 @@ class LocalSource(
 
     override fun hasPermission(): Boolean = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
+    /** The songs as last read, kept on the phone, so they show the moment the app opens; the phone is read again after. */
+    private val saved = java.io.File(this.context.filesDir, "phone_songs.tsv")
+
+    init {
+        scope.launch { if (_songs.value == null && hasPermission()) loadSaved() }
+    }
+
+    private fun loadSaved() {
+        val lines = runCatching { saved.readLines() }.getOrNull() ?: return
+        val songs = ArrayList<PhoneSong>(lines.size)
+        val types = HashMap<String, String>()
+        for (line in lines) {
+            val f = line.split('\t')
+            if (f.size < 12) continue
+            val key = f[0].toLongOrNull() ?: continue
+            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, key)
+            val track = Track(
+                id = MediaId("$id:$key"),
+                title = f[1],
+                artists = listOfNotNull(f[2].ifBlank { null }?.let { ArtistRef(it) }),
+                album = f[3].ifBlank { null }?.let { AlbumRef(it) },
+                durationMs = f[5].toLongOrNull()?.takeIf { it > 0 },
+                artwork = Artwork.single(uri.toString()),
+                trackNumber = f[6].toIntOrNull()?.let { it % 1000 }?.takeIf { it > 0 },
+                year = f[7].toIntOrNull()?.takeIf { it > 0 },
+            )
+            f[10].ifBlank { null }?.let { types[track.id.value] = it }
+            songs += PhoneSong(track, f[9], f[4].ifBlank { null }, f[11].ifBlank { null }, (f[6].toIntOrNull() ?: 0) / 1000, f[8].toLongOrNull() ?: 0)
+        }
+        // A reading of the phone that came in first wins.
+        if (songs.isEmpty() || !_songs.compareAndSet(null, songs.filter { _selection.value.includes(it.folder) })) return
+        everything = songs
+        mimes = types
+        if (_folders.value == null) _folders.value = songs.groupingBy { it.folder }.eachCount().map { (path, count) -> MusicFolder(path, count) }.sortedBy { it.path.lowercase() }
+    }
+
+    private fun save(songs: List<PhoneSong>, types: Map<String, String>) {
+        fun clean(s: String?) = s.orEmpty().replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+        runCatching {
+            val tmp = java.io.File(saved.path + ".tmp")
+            tmp.bufferedWriter().use { w ->
+                for (s in songs) {
+                    val t = s.track
+                    w.append(t.id.value.substringAfter(':')).append('\t')
+                        .append(clean(t.title)).append('\t')
+                        .append(clean(t.artists.firstOrNull()?.name)).append('\t')
+                        .append(clean(t.album?.title)).append('\t')
+                        .append(clean(s.albumKey)).append('\t')
+                        .append((t.durationMs ?: 0).toString()).append('\t')
+                        .append((s.disc * 1000 + (t.trackNumber ?: 0)).toString()).append('\t')
+                        .append((t.year ?: 0).toString()).append('\t')
+                        .append(s.addedAt.toString()).append('\t')
+                        .append(clean(s.folder)).append('\t')
+                        .append(clean(types[t.id.value])).append('\t')
+                        .append(clean(s.albumArtist)).append('\n')
+                }
+            }
+            tmp.renameTo(saved)
+        }
+    }
+
     override fun refresh() {
         if (!watching) {
             watching = true
@@ -122,9 +183,11 @@ class LocalSource(
             everything = emptyList()
             _folders.value = null
             _songs.value = emptyList()
+            saved.delete()
             return
         }
         val (found, types) = read()
+        save(found, types)
         everything = found
         mimes = types
         _folders.value = found.groupingBy { it.folder }.eachCount().map { (path, count) -> MusicFolder(path, count) }.sortedBy { it.path.lowercase() }

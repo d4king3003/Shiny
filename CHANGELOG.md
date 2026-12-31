@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-30
+
+### Added
+- Shiny's own decoder for FLAC and ALAC (FFmpeg, built in), off unless chosen in Settings.
+- Resampling quality, dither and a settling delay for DACs in the output settings.
+- Bass and treble with their own frequency and strength.
+- A suggested correction for the headphones connected, in the equaliser.
+
+### Fixed
+- USB exclusiva kept playing with the screen locked.
+- USB exclusiva and Hi-Res no longer repeat bits of sound when the DAC is full.
+- Audio info names the decoder in one line ("Shiny · FLAC", "Android · FLAC").
+
 ## [2.3.0] - 2026-11-11
 
 ### Fixed

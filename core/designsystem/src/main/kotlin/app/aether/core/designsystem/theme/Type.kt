@@ -14,9 +14,8 @@ import app.aether.core.designsystem.R
 
 /*
  * A jeweller's house style, in open-licence faces (SIL OFL), the same on every page: a copperplate
- * script (Pinyon Script) for the wordmark and the headings, as a maison signs its name; a book
- * Garamond (EB Garamond) for anything read, and its italic for asides; and a wide, engraved-looking
- * grotesk (Montserrat) for everything functional, its capitals spaced like an engraver's. A mono
+ * script (Pinyon Script) for the wordmark and the headings, as a maison signs its name; and a plain,
+ * warm sans (Nunito Sans) for everything read and everything functional, its capitals spaced. A mono
  * (JetBrains Mono) only where characters are pictures: ASCII artwork and microtype.
  */
 
@@ -31,14 +30,18 @@ private fun face(resId: Int, weight: Int, italic: Boolean = false) = Font(
 /** The script has one weight; its letters join, so it's never spaced. */
 val Script = FontFamily(androidx.compose.ui.text.font.Font(R.font.pinyon_script, FontWeight.W400))
 
-val Serif = FontFamily(
-    face(R.font.eb_garamond, 400), face(R.font.eb_garamond, 500), face(R.font.eb_garamond, 600),
+/** Nunito Sans (OFL), for everything read and everything functional: plain, warm and easy on the eye. */
+private val Nunito = FontFamily(
+    face(R.font.nunito_sans, 400), face(R.font.nunito_sans, 500), face(R.font.nunito_sans, 600),
     // The heaviest two only for words sung (Verse), where a lit word has to read at a glance.
-    face(R.font.eb_garamond, 700), face(R.font.eb_garamond, 800),
-    face(R.font.eb_garamond_italic, 400, italic = true), face(R.font.eb_garamond_italic, 500, italic = true),
+    face(R.font.nunito_sans, 700), face(R.font.nunito_sans, 800),
 )
 
-val Sans = FontFamily(face(R.font.montserrat, 400), face(R.font.montserrat, 500), face(R.font.montserrat, 600))
+/** What was read in a book serif is now read in Nunito Sans. */
+val Serif = Nunito
+
+/** The functional face: Nunito Sans too, its capitals spaced. */
+val Sans = Nunito
 val Mono = FontFamily(face(R.font.jetbrains_mono, 400), face(R.font.jetbrains_mono, 700))
 
 private val Tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)

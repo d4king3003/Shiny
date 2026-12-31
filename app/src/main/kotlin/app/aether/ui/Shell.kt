@@ -313,6 +313,7 @@ fun Shell() {
     }
 
     CompositionLocalProvider(LocalActions provides actions) {
+        app.aether.ui.settings.HeadphoneSuggestionNote()
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val screen = with(density) { maxHeight.toPx() }
             val screenWidth = with(density) { maxWidth.toPx() }
@@ -972,4 +973,4 @@ private fun AutoQueue(actions: Actions) {
 const val PrintPx = 1080
 
 /** "Inicio" beside the day's capsule, and the boot film's wordmark as it lands there. */
-internal val HomeTitleStyle get() = Type.TitleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+internal val HomeTitleStyle get() = Type.TitleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)

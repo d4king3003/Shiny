@@ -4,7 +4,12 @@
   in `core/designsystem/.../glass/backdrop` from BitChord (kushagrasinghx/BitChord, GPL-3.0), which added a
   backdrop resolution scale. Each file keeps its notice.
 - **Fonts** under the SIL Open Font License 1.1 (`licenses/OFL-*.txt`): Pinyon Script, Cormorant Garamond, EB Garamond,
-  Montserrat, JetBrains Mono, Tinos.
+  Montserrat, JetBrains Mono, Tinos, Nunito Sans.
+- **FFmpeg** 6.0 (GPL; https://ffmpeg.org), as built for Media3 by Jellyfin (`org.jellyfin.media3:media3-ffmpeg-decoder`
+  1.9.0+1, https://github.com/jellyfin/jellyfin-androidx-media, where its sources and build are): the prebuilt
+  `libffmpegJNI.so` in `player/src/main/jniLibs`, unchanged. Shiny's own decoder, off unless chosen in Settings.
+- **Media3 FFmpeg extension** (androidx/media 1.9.0, Apache License 2.0): its Java side, vendored in
+  `player/src/main/java/androidx/media3/decoder/ffmpeg`; each file keeps its notice and says what Shiny changed.
 - **Phosphor Icons** 2.1.1 (MIT, `licenses/MIT-phosphor-icons.txt`): path data in
   `core/designsystem/.../component/PhosphorPaths.kt`.
 - **Welcome water**: "Dark Rippling Water with Subtle Light Reflections", Pexels video 27700444, under

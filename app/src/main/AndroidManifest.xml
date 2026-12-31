@@ -5,6 +5,7 @@
     <!-- Pairing with the computer: the QR code is read with the camera, on the phone. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To carry the music over the mobile data while the Wi-Fi has no internet. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />

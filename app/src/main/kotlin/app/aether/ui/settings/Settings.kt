@@ -90,6 +90,7 @@ fun SettingsScreen() {
     val settings = container.settings
     val scope = rememberCoroutineScope()
     val haptics by settings.haptics.collectAsStateWithLifecycle()
+    val bootAnimation by settings.bootAnimation.collectAsStateWithLifecycle()
     val reduce by settings.reduceMotion.collectAsStateWithLifecycle()
     val efficient by settings.efficient.collectAsStateWithLifecycle()
     val artwork by settings.artwork.collectAsStateWithLifecycle()
@@ -149,6 +150,7 @@ fun SettingsScreen() {
                     }
                 }
                 Rule()
+                Toggle("Animación de inicio", "La de Shiny al abrir la app.", bootAnimation) { settings.setBootAnimation(!bootAnimation) }
                 Toggle("Vibración", null, haptics) { settings.setHaptics(!haptics) }
                 Toggle("Reducir movimiento", "Sin ondas ni deslizamientos.", reduce) { settings.setReduceMotion(!reduce) }
                 Toggle("Pantalla completa", "Oculta las barras de Android.", fullScreen) { settings.setFullScreen(!fullScreen) }
@@ -302,6 +304,48 @@ fun SettingsScreen() {
                     selected = CrossfadeRules.Choices.indexOf(crossfade).coerceAtLeast(0),
                     onSelect = { settings.setCrossfade(CrossfadeRules.Choices[it]) },
                 )
+                // Who decodes: Shiny's own (FFmpeg) or the phone's.
+                val shinyDecoder by settings.shinyDecoder.collectAsStateWithLifecycle()
+                Toggle(
+                    "Decodificador de Shiny",
+                    if (shinyDecoder) "Shiny decodifica con su propio FFmpeg la música sin pérdida (FLAC, ALAC): igual en cualquier teléfono, con sus 24 bit completos. MP3, AAC y Opus los sigue decodificando el teléfono, que lo hace mejor. Desde la siguiente canción."
+                    else "Hoy decodifica todo el teléfono. Actívalo para que Shiny decodifique con su propio FFmpeg la música sin pérdida (FLAC, ALAC). Desde la siguiente canción.",
+                    shinyDecoder,
+                ) { settings.setShinyDecoder(!shinyDecoder) }
+                // Replay Gain: every song at the same loudness, from the gain its file carries.
+                val rg by settings.replayGain.collectAsStateWithLifecycle()
+                Choice(
+                    title = "Replay Gain",
+                    detail = when (rg.mode) {
+                        app.aether.core.model.ReplayGainMode.Off -> "Iguala el volumen entre canciones con la información que traen los archivos."
+                        app.aether.core.model.ReplayGainMode.Track -> "Cada canción a su propio volumen medido."
+                        app.aether.core.model.ReplayGainMode.Album -> "Cada álbum a su volumen; dentro del álbum, las diferencias se mantienen."
+                    },
+                    options = listOf("No", "Pista", "Álbum"),
+                    selected = rg.mode.ordinal,
+                    onSelect = { settings.setReplayGain(rg.copy(mode = app.aether.core.model.ReplayGainMode.entries[it])) },
+                )
+                if (rg.mode != app.aether.core.model.ReplayGainMode.Off) {
+                    val pre = app.aether.core.model.ReplayGain.PreampChoices
+                    fun label(v: Float) = when { v == 0f -> "0"; v > 0 -> "+${v.toInt()}"; else -> "${v.toInt()}" }
+                    Toggle("Evitar recortes", "Una canción subida no pasa de su pico: nunca distorsiona.", rg.avoidClipping) {
+                        settings.setReplayGain(rg.copy(avoidClipping = !rg.avoidClipping))
+                    }
+                    Choice(
+                        title = "Preamplificación",
+                        detail = "dB que se suman a la ganancia de cada archivo.",
+                        options = pre.map(::label),
+                        selected = pre.indexOf(rg.preampDb).coerceAtLeast(0),
+                        onSelect = { settings.setReplayGain(rg.copy(preampDb = pre[it])) },
+                    )
+                    Choice(
+                        title = "Sin información",
+                        detail = "dB para las canciones cuyo archivo no trae Replay Gain.",
+                        options = pre.map(::label),
+                        selected = pre.indexOf(rg.untaggedDb).coerceAtLeast(0),
+                        onSelect = { settings.setReplayGain(rg.copy(untaggedDb = pre[it])) },
+                    )
+                }
                 // For a phone that sounds too soft: more loudness (limited, so it doesn't distort) and more bass.
                 val boost by settings.soundBoost.collectAsStateWithLifecycle()
                 val steps = listOf(0, 3, 6, 9)
@@ -319,6 +363,63 @@ fun SettingsScreen() {
                     selected = steps.indexOf(boost.bassDb).coerceAtLeast(0),
                     onSelect = { settings.setSoundBoost(boost.copy(bassDb = steps[it])) },
                 )
+                if (boost.bassDb > 0) ToneShape(
+                    "Graves",
+                    app.aether.core.model.SoundBoost.BassHzChoices, boost.bassHz, { settings.setSoundBoost(boost.copy(bassHz = it)) },
+                    boost.bassQ, { settings.setSoundBoost(boost.copy(bassQ = it)) },
+                )
+                Choice(
+                    title = "Agudos",
+                    detail = "Más brillo y detalle en voces y platillos.",
+                    options = steps.map { if (it == 0) "No" else "+$it dB" },
+                    selected = steps.indexOf(boost.trebleDb).coerceAtLeast(0),
+                    onSelect = { settings.setSoundBoost(boost.copy(trebleDb = steps[it])) },
+                )
+                if (boost.trebleDb > 0) ToneShape(
+                    "Agudos",
+                    app.aether.core.model.SoundBoost.TrebleHzChoices, boost.trebleHz, { settings.setSoundBoost(boost.copy(trebleHz = it)) },
+                    boost.trebleQ, { settings.setSoundBoost(boost.copy(trebleQ = it)) },
+                )
+                Toggle(
+                    "Ecualizador suave",
+                    "Con el volumen cerca del máximo, el ecualizador, los graves y los agudos se suavizan para que el teléfono no fuerce el sonido.",
+                    boost.soft,
+                ) { settings.setSoundBoost(boost.copy(soft = !boost.soft)) }
+                val volumePanel by settings.volumePanel.collectAsStateWithLifecycle()
+                Toggle(
+                    "Panel de volumen",
+                    "Con Shiny abierto, los botones de volumen muestran la barra de Shiny en vez de la de Android. También puedes deslizarla.",
+                    volumePanel,
+                ) { settings.setVolumePanel(!volumePanel) }
+                val pauseAtZero by settings.pauseAtZero.collectAsStateWithLifecycle()
+                Toggle(
+                    "Pausar con el volumen en 0",
+                    "Al bajar el volumen hasta 0 la música se pausa, y al subirlo sigue sonando.",
+                    pauseAtZero,
+                ) { settings.setPauseAtZero(!pauseAtZero) }
+                // Sharing the sound with calls, notifications and other apps.
+                val focus by settings.focus.collectAsStateWithLifecycle()
+                Choice(
+                    title = "Notificaciones y avisos",
+                    detail = when (focus.short) {
+                        app.aether.core.model.ShortInterruption.Lower -> "Bajan la música un momento."
+                        app.aether.core.model.ShortInterruption.Pause -> "Pausan la música mientras suenan."
+                        app.aether.core.model.ShortInterruption.Ignore -> "La música sigue igual."
+                    },
+                    options = listOf("Bajar", "Pausar", "Nada"),
+                    selected = focus.short.ordinal,
+                    onSelect = { settings.setFocus(focus.copy(short = app.aether.core.model.ShortInterruption.entries[it])) },
+                )
+                Toggle(
+                    "Reanudar después de una llamada",
+                    "Cuando termina una llamada o un aviso que la pausó, la música vuelve sola.",
+                    focus.resume,
+                ) { settings.setFocus(focus.copy(resume = !focus.resume)) }
+                Toggle(
+                    "Pausar si otra app pone música",
+                    "Apagado, las dos siguen sonando juntas.",
+                    focus.pauseOnTakeover,
+                ) { settings.setFocus(focus.copy(pauseOnTakeover = !focus.pauseOnTakeover)) }
                 val stereoBadge by settings.stereoBadge.collectAsStateWithLifecycle()
                 Toggle(
                     "Insignia STEREO",
@@ -342,6 +443,21 @@ fun SettingsScreen() {
                     )
                     Spacer(Modifier.width(18.dp))
                     GlassPill("Abrir", small = true, trailingIcon = Glyph.Forward, onClick = { actions.nav.open(Route.Equaliser) })
+                }
+                Rule()
+                val output by app.aether.player.output.OutputStatus.now.collectAsStateWithLifecycle().let { st -> androidx.compose.runtime.derivedStateOf { st.value.applied } }
+                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Words(
+                        "Salida de audio",
+                        when (output.driver) {
+                            app.aether.core.model.OutputDriver.Normal -> "Normal."
+                            app.aether.core.model.OutputDriver.HiRes -> "Resolución alta."
+                            app.aether.core.model.OutputDriver.UsbExclusive -> "USB exclusiva."
+                        },
+                        Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(18.dp))
+                    GlassPill("Abrir", small = true, trailingIcon = Glyph.Forward, onClick = { actions.nav.open(Route.Output) })
                 }
                 Rule()
             }
@@ -463,7 +579,7 @@ fun SettingsScreen() {
                     }
                 }
                 Paragraph(
-                    "Software libre bajo la GNU GPL v3. Construido sobre el trabajo de PODIUM, LastWave, BitChord y NewPipe, Media3, Coil y Backdrop de Kyant; compuesto en Pinyon Script, EB Garamond, Montserrat y JetBrains Mono (SIL Open Font License).",
+                    "Software libre bajo la GNU GPL v3. Construido sobre el trabajo de PODIUM, LastWave, BitChord y NewPipe, Media3, Coil y Backdrop de Kyant; decodifica con FFmpeg (GPL; www.ffmpeg.org), en la versión para Media3 de Jellyfin (github.com/jellyfin/jellyfin-androidx-media); compuesto en Pinyon Script, EB Garamond, Montserrat, Nunito Sans y JetBrains Mono (SIL Open Font License). El robot de Android se reproduce o modifica a partir de trabajo creado y compartido por Google, y se usa según los términos de la licencia Creative Commons 3.0 Atribución.",
                     top = 6.dp,
                 )
             }
@@ -637,8 +753,8 @@ private val LibraryNotes = mapOf(
 
 /** A numbered head: the numeral in italic, the name in spaced capitals, a hairline beneath. */
 @Composable
-private fun Section(number: String, title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.separate().fillMaxWidth().padding(horizontal = Space.edge).padding(top = 48.dp)) {
+internal fun Section(number: String, title: String, top: androidx.compose.ui.unit.Dp = 48.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.separate().fillMaxWidth().padding(horizontal = Space.edge).padding(top = top)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(number, Type.Aside.copy(fontSize = 15.sp, lineHeight = 18.sp), color = Ink.Dim)
             Spacer(Modifier.width(12.dp))
@@ -724,12 +840,12 @@ private fun LineSample() {
 }
 
 @Composable
-private fun Rule() {
+internal fun Rule() {
     Box(Modifier.fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
 }
 
 @Composable
-private fun Words(title: String, detail: String?, modifier: Modifier = Modifier) {
+internal fun Words(title: String, detail: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
         Txt(title, Type.TitleSmall)
         if (detail != null) {
@@ -741,7 +857,7 @@ private fun Words(title: String, detail: String?, modifier: Modifier = Modifier)
 
 /** On or off: the words, and at the right a switch of the tab bar's glass whose lit drop slides to the choice. */
 @Composable
-private fun Toggle(title: String, detail: String?, on: Boolean, onToggle: () -> Unit) {
+internal fun Toggle(title: String, detail: String?, on: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -758,7 +874,7 @@ private fun Toggle(title: String, detail: String?, on: Boolean, onToggle: () -> 
 
 /** One of a few: the words, then the choices on one bar of glass, the chosen one under the lit drop. */
 @Composable
-private fun Choice(title: String, detail: String?, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun Choice(title: String, detail: String?, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
         Words(title, detail)
         Spacer(Modifier.height(16.dp))
@@ -795,7 +911,7 @@ private fun Erase(title: String, detail: String?, onErase: () -> Unit) {
 }
 
 @Composable
-private fun Paragraph(text: String, top: androidx.compose.ui.unit.Dp = 16.dp) {
+internal fun Paragraph(text: String, top: androidx.compose.ui.unit.Dp = 16.dp) {
     Txt(text, Type.Body.copy(lineHeight = 21.sp), color = Ink.Grey, modifier = Modifier.padding(top = top, bottom = 4.dp))
 }
 
@@ -833,4 +949,26 @@ private fun ComputerSection() {
         Rule()
     }
     if (scanning) LinkScanner(onFound = { code -> scanning = false; sync.pair(code) }, onClose = { scanning = false })
+}
+
+
+/** A tone shelf's frequency and sharpness, under its own choice, once it's on. */
+@Composable
+private fun ToneShape(name: String, hzChoices: List<Float>, hz: Float, onHz: (Float) -> Unit, q: Float, onQ: (Float) -> Unit) {
+    fun label(f: Float) = if (f >= 1000f) "${(f / 1000f).let { if (it == it.toInt().toFloat()) it.toInt().toString() else it.toString() }}k" else f.toInt().toString()
+    Choice(
+        title = "Frecuencia de $name".lowercase().replaceFirstChar { it.uppercase() },
+        detail = "Hz desde donde ${if (name == "Graves") "suben los graves (hacia abajo)" else "suben los agudos (hacia arriba)"}.",
+        options = hzChoices.map(::label),
+        selected = hzChoices.indexOf(hz).coerceAtLeast(0),
+        onSelect = { onHz(hzChoices[it]) },
+    )
+    val qs = app.aether.core.model.SoundBoost.QChoices
+    Choice(
+        title = "Forma de $name".lowercase().replaceFirstChar { it.uppercase() },
+        detail = "Suave: la subida se reparte en más frecuencias. Marcada: más justa, con un pequeño realce en el punto de giro.",
+        options = listOf("Suave", "Media", "Marcada"),
+        selected = qs.indexOf(q).coerceAtLeast(0),
+        onSelect = { onQ(qs[it]) },
+    )
 }

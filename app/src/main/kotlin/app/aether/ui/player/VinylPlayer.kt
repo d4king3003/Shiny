@@ -201,7 +201,7 @@ fun NowPlayingVinyl(player: DragState, onClose: () -> Unit, menu: (@Composable (
             PlayerFoot(state, track, position, liked, lyrics is Load.Ready && lyrics.value != null, onLyrics = { lyricsPane.show() }, onQueue = { queueSheet.show() }, onOutputs = { outputSheet.show() })
         }
         DragSheet(queueSheet) { QueueSheet(state) }
-        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet(onLeave = { outputSheet.hide() }) }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(

@@ -72,7 +72,7 @@ internal class OfflineAlbum(val key: String, val title: String, val artist: Stri
 
     fun page(): AlbumPage {
         val minutes = tracks.sumOf { it.durationMs ?: 0L } / 60_000
-        return AlbumPage(asAlbum(), tracks, details = listOfNotNull(songCount(tracks.size), minutes.takeIf { it > 0 }?.let { "$it minutos" }).joinToString(" • "))
+        return AlbumPage(asAlbum(), tracks, details = minutes.takeIf { it > 0 }?.let { "$it minutos" })
     }
 }
 
@@ -153,6 +153,8 @@ fun OfflineAlbumScreen(key: String) {
     val album = remember(music, key) {
         if (key.startsWith("kept:")) keptAlbums(music.kept).firstOrNull { it.key == key } else phoneAlbums(music.songs).firstOrNull { it.key == key }
     }
+    // On the colour of its cover, as an album from the catalogue is.
+    app.aether.ui.detail.TintedPage(album?.artwork) {
     LazyColumn(Modifier.fillMaxSize(), state = rememberPageListState(), contentPadding = PaddingValues(bottom = 0.dp)) {
         when {
             album != null -> {
@@ -200,5 +202,6 @@ fun OfflineAlbumScreen(key: String) {
             }
         }
         item(key = "colophon") { Colophon() }
+    }
     }
 }

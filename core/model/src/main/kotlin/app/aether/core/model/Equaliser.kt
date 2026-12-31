@@ -17,16 +17,56 @@ enum class EqKind { Tuning, Headphones, Imported }
 
 /** A way of shaping the sound: [filters], in order. [group] is a headphone's maker. */
 /** Extra loudness ([volumeDb], with a limiter so nothing clips) and bass ([bassDb], a low shelf), both 0 when off. */
-data class SoundBoost(val volumeDb: Int = 0, val bassDb: Int = 0) {
-    val any: Boolean get() = volumeDb > 0 || bassDb > 0
+data class SoundBoost(
+    val volumeDb: Int = 0,
+    val bassDb: Int = 0,
+    val trebleDb: Int = 0,
+    /** Near the top of the volume, the equaliser and the tone are eased off (soft equaliser). */
+    val soft: Boolean = false,
+    /** Where the bass shelf turns, and how sharply (Q). */
+    val bassHz: Float = BassHz,
+    val bassQ: Float = 0.7f,
+    /** Where the treble shelf turns, and how sharply (Q). */
+    val trebleHz: Float = TrebleHz,
+    val trebleQ: Float = 0.7f,
+) {
+    val any: Boolean get() = volumeDb > 0 || bassDb > 0 || trebleDb > 0
 
-    /** [profile] with the bass shelf added (a profile of its own when there's none). */
+    /** [profile] with the bass and treble shelves added (a profile of its own when there's none). */
     fun withBass(profile: EqProfile?): EqProfile? {
-        if (bassDb <= 0) return profile
-        val shelf = EqFilter(EqShape.LowShelf, 110f, bassDb.toFloat(), 0.7f)
-        return (profile ?: EqProfile("boost", "Graves", EqKind.Tuning, emptyList())).let { it.copy(filters = it.filters + shelf) }
+        val shelves = listOfNotNull(
+            EqFilter(EqShape.LowShelf, bassHz, bassDb.toFloat(), bassQ).takeIf { bassDb > 0 },
+            EqFilter(EqShape.HighShelf, trebleHz, trebleDb.toFloat(), trebleQ).takeIf { trebleDb > 0 },
+        )
+        if (shelves.isEmpty()) return profile
+        return (profile ?: EqProfile("boost", "Tono", EqKind.Tuning, emptyList())).let { it.copy(filters = it.filters + shelves) }
+    }
+
+    /** What the tone's shelves take off through the equaliser's headroom, to be made up by the loudness. */
+    val toneDb: Int get() = maxOf(bassDb, trebleDb)
+
+    companion object {
+        const val BassHz = 110f
+        const val TrebleHz = 8_000f
+        val BassHzChoices = listOf(60f, 80f, 110f, 150f, 200f)
+        val TrebleHzChoices = listOf(4_000f, 6_000f, 8_000f, 10_000f, 12_000f)
+        /** Gentle, middling, sharp. */
+        val QChoices = listOf(0.5f, 0.7f, 1.0f)
+
+        /**
+         * The soft equaliser's share of the shaping at a volume [level] (0 silent, 1 the top): all of it up to 70 %,
+         * eased down to half at the top, where a boost would only make the phone strain.
+         */
+        fun softShare(level: Float): Float {
+            val over = ((level - 0.7f) / 0.3f).coerceIn(0f, 1f)
+            return 1f - 0.5f * over
+        }
     }
 }
+
+/** [profile] with each filter's gain taken to [share] of itself (cuts and passes as they are when [share] is 1). */
+fun eased(profile: EqProfile, share: Float): EqProfile =
+    if (share >= 0.999f) profile else profile.copy(filters = profile.filters.map { it.copy(gainDb = it.gainDb * share) })
 
 data class EqProfile(
     val id: String,

@@ -51,6 +51,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -154,6 +158,48 @@ fun EqualiserScreen() {
                 }
             }
             item(key = BandKey) { Spacer(Modifier.height(BandHeight)) }
+            item(key = "suggested") {
+                // Headphones connected that Shiny has a measured profile for.
+                val found = rememberHeadphoneSuggestion()
+                if (found != null) {
+                    val (device, profile) = found
+                    val using = on && chosen.id == profile.id
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = Space.edge).padding(top = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Txt("Conectados: $device", Type.TitleSmall, maxLines = 1)
+                            Txt(if (using) "Ya usas su perfil." else "Hay un perfil medido para ${listOfNotNull(profile.group, profile.name).joinToString(" ")}.", Type.Meta, color = Ink.Grey, maxLines = 2)
+                        }
+                        if (!using) {
+                            Spacer(Modifier.width(12.dp))
+                            GlassPill("Usar", small = true, onClick = { choose(profile) })
+                        }
+                    }
+                }
+            }
+            item(key = "manual") {
+                val manual by eq.manual.collectAsStateWithLifecycle()
+                Column {
+                    Head("Manual", "Mueve cada barra con el dedo, o desliza de lado para dibujar la curva. Cada barra va de −12 a +12 dB.")
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Space.edge)) {
+                        GlassSegments(
+                            app.aether.core.model.ManualBands.Counts.map { "$it" },
+                            app.aether.core.model.ManualBands.Counts.indexOf(manual.count).coerceAtLeast(0),
+                            { eq.setManual(manual.resized(app.aether.core.model.ManualBands.Counts[it])) },
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Txt("bandas", Type.Meta, color = Ink.Dim, modifier = Modifier.align(Alignment.CenterHorizontally))
+                        Spacer(Modifier.height(10.dp))
+                        Bands(manual, lit = on && chosen.id == app.aether.core.model.ManualBands.Id) { eq.setManual(it) }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            GlassPill("Plano", small = true, onClick = { eq.setManual(app.aether.core.model.ManualBands(manual.count, List(manual.count) { 0f })) })
+                        }
+                    }
+                }
+            }
             item(key = "tunings") { Head("Preajustes") }
             items(EqTunings.All, key = { it.id }) { p -> ProfileRow(p, p.id == chosen.id && on) { choose(p) } }
             item(key = "own") {
@@ -358,3 +404,74 @@ private fun readFile(context: Context, uri: Uri): Pair<String, String>? = runCat
     } ?: return null
     name to String(bytes, 0, length)
 }.getOrNull()
+
+
+/**
+ * The hand-moved bands: a bar for each, its height its gain. A touch sets the band under it; a slide sideways
+ * sets each band it crosses, so a curve is drawn in one stroke.
+ */
+@Composable
+private fun Bands(bands: app.aether.core.model.ManualBands, lit: Boolean, onChange: (app.aether.core.model.ManualBands) -> Unit) {
+    val haptics = app.aether.core.designsystem.component.LocalHaptics.current
+    val measurer = rememberTextMeasurer()
+    var now by remember(bands) { androidx.compose.runtime.mutableStateOf(bands) }
+    val latest = androidx.compose.runtime.rememberUpdatedState(now)
+    val range = app.aether.core.model.ManualBands.RangeDb
+    val labelEvery = when (bands.count) { 31 -> 5; 15 -> 2; else -> 1 }
+    fun set(x: Float, y: Float, w: Float, h: Float) {
+        val n = latest.value.count
+        val i = ((x / w) * n).toInt().coerceIn(0, n - 1)
+        // Half a dB at a time, and a firm stop at nothing changed.
+        val db = (((h / 2f - y) / (h / 2f)) * range).coerceIn(-range, range).let { Math.round(it * 2) / 2f }
+        if (latest.value.gains[i] == db) return
+        if (db == 0f) haptics.select()
+        val next = latest.value.with(i, db)
+        now = next
+        onChange(next)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .semantics { contentDescription = "Ecualizador manual de ${bands.count} bandas" }
+                .pointerInput(bands.count) {
+                    detectTapGestures { o -> set(o.x, o.y, size.width.toFloat(), size.height.toFloat()) }
+                }
+                .pointerInput(bands.count) {
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        set(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat())
+                    }
+                },
+        ) {
+            val n = now.count
+            val slot = size.width / n
+            val mid = size.height / 2f
+            val ink = if (lit) Color.White else Color.White.copy(alpha = 0.45f)
+            // The line of nothing changed, and ±6 dB.
+            drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 1.dp.toPx())
+            listOf(-0.5f, 0.5f).forEach { k -> drawLine(Color.White.copy(alpha = 0.07f), Offset(0f, mid + k * mid), Offset(size.width, mid + k * mid), strokeWidth = 0.5.dp.toPx()) }
+            val bar = (slot * 0.42f).coerceIn(2.dp.toPx(), 10.dp.toPx())
+            now.gains.forEachIndexed { i, g ->
+                val cx = slot * (i + 0.5f)
+                // The rail, then the bar from nothing to its gain, and its knob.
+                drawLine(Color.White.copy(alpha = 0.08f), Offset(cx, 0f), Offset(cx, size.height), strokeWidth = bar, cap = StrokeCap.Round)
+                val y = mid - (g / range) * mid
+                if (g != 0f) drawLine(ink, Offset(cx, mid), Offset(cx, y), strokeWidth = bar, cap = StrokeCap.Round)
+                drawCircle(ink, radius = (bar * 0.85f).coerceAtLeast(3.dp.toPx()), center = Offset(cx, y))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        // The frequencies under their bars (every few, where there are many).
+        Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+            val n = now.count
+            val slot = size.width / n
+            now.hz.forEachIndexed { i, hz ->
+                if (i % labelEvery != 0) return@forEachIndexed
+                val t = measurer.measure(app.aether.core.model.ManualBands.label(hz), androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = 0.5f), fontSize = 9.sp))
+                drawText(t, topLeft = Offset(slot * (i + 0.5f) - t.size.width / 2f, 0f))
+            }
+        }
+    }
+}

@@ -131,6 +131,24 @@ interface PlaybackEnvironment {
 
     /** Stereo widening, 0 (off, every sample as it came) to 1 (Ajustes → Sonido). */
     val stereoWidth: StateFlow<Float> get() = kotlinx.coroutines.flow.MutableStateFlow(0f)
+
+    /** How the music leaves the phone: Android's path, its bit-perfect route, or Shiny's own USB driver. */
+    val output: StateFlow<app.aether.core.model.OutputSettings> get() = kotlinx.coroutines.flow.MutableStateFlow(app.aether.core.model.OutputSettings())
+
+    /** Each kind of output's own driver and switches. */
+    val outputProfiles: StateFlow<Map<app.aether.core.model.OutputKind, app.aether.core.model.OutputProfile>>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+
+    /** Replay Gain: every song at the same loudness, from its file's tags. */
+    val replayGain: StateFlow<app.aether.core.model.ReplayGain> get() = kotlinx.coroutines.flow.MutableStateFlow(app.aether.core.model.ReplayGain())
+
+    /** The volume at 0 pauses the music, and raised plays it on. */
+    val pauseAtZero: StateFlow<Boolean> get() = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Shiny's own decoder (FFmpeg) instead of the phone's, from the next song. */
+    val shinyDecoder: StateFlow<Boolean> get() = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** How the music shares the sound with calls and other apps. */
+    val focus: StateFlow<app.aether.core.model.FocusRules> get() = kotlinx.coroutines.flow.MutableStateFlow(app.aether.core.model.FocusRules())
     fun sessionActivity(): PendingIntent?
 }
 
@@ -186,6 +204,7 @@ class PlaybackService : MediaLibraryService() {
     private var carried: HeardFormat? = null
 
     override fun onCreate() {
+        app.aether.player.output.OutputStatus.file = getExternalFilesDir(null)?.let { java.io.File(it, "salida.txt") }
         super.onCreate()
         env = application as PlaybackEnvironment
         // Kept songs play from the phone; everything else streams (and is never written to the keep).
@@ -196,22 +215,40 @@ class PlaybackService : MediaLibraryService() {
             .setCacheWriteDataSinkFactory(null)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         chosen = ChosenSources(this, env, DefaultMediaSourceFactory(audio))
-        player = ExoPlayer.Builder(this, ShapedRenderers(this, equaliser, meter, mainShaper, widener).setEnableAudioFloatOutput(true))
+        val main = android.os.Handler(mainLooper)
+        usb = app.aether.player.output.UsbExclusive(
+            this,
+            hardwareVolume = { effective.value.volume == app.aether.core.model.OutputVolume.Hardware },
+            onChanged = { main.post { refreshKind(); rerouteSoon() } },
+            onLost = { main.post { player.pause() } },
+        ).also { it.start() }
+        refreshKind()
+        effective.value = app.aether.core.model.OutputProfiles.effective(
+            env.output.value, kind.value, env.outputProfiles.value[kind.value] ?: app.aether.core.model.OutputProfiles.default(kind.value),
+        )
+        val outputs = app.aether.player.output.DirectOutputs(
+            this, settings = { effective.value }, usb = { usb.dac }, softVolume = { usb.softGain() },
+            onUsbFailed = { why -> main.post { usb.failed(why); rerouteSoon() } },
+        )
+        player = ExoPlayer.Builder(this, ShapedRenderers(this, equaliser, meter, mainShaper, widener, outputs, rgMain).setEnableAudioFloatOutput(true))
             // Each song's way of playing is chosen as the player reaches it (ChosenSources); a song is
             // prepared only then, never the whole queue at once.
             .setMediaSourceFactory(chosen)
             // What was just heard stays loaded a while: a step back (an incoming song put on its in point) is instant.
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
             .setUseLazyPreparation(true)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true)
+            // The sound is shared by Shiny's own rules (FocusKeeper), not Media3's.
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            // Claiming the DAC for USB exclusiva looks to Android like headphones pulled out: then Shiny pauses on unplug itself.
+            .setHandleAudioBecomingNoisy(effective.value.driver != app.aether.core.model.OutputDriver.UsbExclusive)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(Watcher())
+        focusKeeper = FocusKeeper(this, player, rules = { env.focus.value }, noDucking = { effective.value.noDucking }).also { it.start() }
         mainChain.attach(player)
         DolbyAtmosDetector.init(this)
         scope.launch {
-            env.stereoWidth.collect { w ->
+            kotlinx.coroutines.flow.combine(env.stereoWidth, effective) { w, o -> if (o.noEqualiser) 0f else w }.collect { w ->
                 widener.width = w
                 helperWidener.width = w
                 reportRoute()
@@ -223,7 +260,8 @@ class PlaybackService : MediaLibraryService() {
             songAt = ::crossfadeSong,
             scope = scope,
             // Bit-perfect, the mixer takes one stream through untouched: two songs at once aren't that.
-            blocked = { route.bitPerfect },
+            // A direct output (Resolución alta, USB exclusiva) carries one stream to the DAC, too.
+            blocked = { route.bitPerfect || effective.value.direct },
             onCarrying = ::onCarrying,
             onCarryEnded = ::onCarryEnded,
             soundAlignment = { SoundAlignment(meter, helperMeter) },
@@ -248,18 +286,25 @@ class PlaybackService : MediaLibraryService() {
             .apply { env.sessionActivity()?.let { setSessionActivity(it) } }
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            bitPerfect = BitPerfect(this, player) { now ->
+            bitPerfect = BitPerfect(this, player, active = { !effective.value.direct }) { now ->
                 route = now
                 reportRoute()
             }.also { it.start() }
         }
+        watchVolume()
         scope.launch {
-            kotlinx.coroutines.flow.combine(env.equaliser, env.soundBoost) { profile, boost -> profile to boost }.collect { (profile, boost) ->
-                // The bass shelf is lowered with the rest by the equaliser's headroom: the loudness makes up for it.
-                val shaped = boost.withBass(profile)
+            kotlinx.coroutines.flow.combine(env.equaliser, env.soundBoost, effective, volumeLevel) { profile, boost, out, level ->
+                // «Sin ecualizador» on a direct output: the song reaches the DAC as it is.
+                if (out.noEqualiser) Triple(null, app.aether.core.model.SoundBoost(), 1f)
+                // The soft equaliser: near the top of the volume, the shaping eased off.
+                else Triple(profile, boost, if (boost.soft) app.aether.core.model.SoundBoost.softShare(level) else 1f)
+            }.collect { (profile, boost, share) ->
+                // The tone's shelves are lowered with the rest by the equaliser's headroom: the loudness makes up for it.
+                val shaped = boost.withBass(profile)?.let { app.aether.core.model.eased(it, share) }
                 equaliser.update(shaped)
                 helperEqualiser.update(shaped)
                 this@PlaybackService.boost = boost
+                this@PlaybackService.toneShare = share
                 loudness(player, boost)
                 helperPlayer?.let { loudness(it, boost) }
                 reportRoute()
@@ -274,15 +319,179 @@ class PlaybackService : MediaLibraryService() {
         // «Dónde suena»: the output the listener picked, for both players; gone, it's the phone's own choice again.
         scope.launch { OutputChoice.chosen.collect { id -> sendTo(player, id); helperPlayer?.let { sendTo(it, id) } } }
         getSystemService(android.media.AudioManager::class.java)?.registerAudioDeviceCallback(outputsWatch, android.os.Handler(mainLooper))
+        scope.launch {
+            var last: app.aether.core.model.OutputSettings? = null
+            effective.collect { o ->
+                player.setHandleAudioBecomingNoisy(o.driver != app.aether.core.model.OutputDriver.UsbExclusive)
+                app.aether.player.output.OutputStatus.update { it.copy(driver = o.driver) }
+                if (o.driver != app.aether.core.model.OutputDriver.HiRes && Build.VERSION.SDK_INT >= 34) app.aether.player.output.HiRes.clear(this@PlaybackService)
+                if (Build.VERSION.SDK_INT >= 34) (bitPerfect as? BitPerfect)?.reconsider()
+                val before = last
+                last = o
+                usb.want(o.driver == app.aether.core.model.OutputDriver.UsbExclusive)
+                // A change to how the sound leaves takes effect now, from where the song is.
+                if (before != null && before.copy(releaseOnPause = o.releaseOnPause, noDucking = o.noDucking) != o) rerouteSoon()
+            }
+        }
+        // Each output's own way out: the shared DAC choices with the driver and switches of the output in use.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(env.output, env.outputProfiles, kind) { shared, profiles, k ->
+                app.aether.core.model.OutputProfiles.effective(shared, k, profiles[k] ?: app.aether.core.model.OutputProfiles.default(k))
+            }.collect { effective.value = it }
+        }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(kind, effective) { k, o -> k to o }.collect { (k, o) -> app.aether.player.output.OutputStatus.update { it.copy(kind = k, applied = o) } }
+        }
+        scope.launch { env.replayGain.collect { applyReplayGain() } }
+        // Shiny's decoder, or the phone's: each song chooses its decoder as it starts.
+        androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer.enabled = env.shinyDecoder.value
+        scope.launch { env.shinyDecoder.collect { androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer.enabled = it } }
+        scope.launch { kotlinx.coroutines.flow.combine(env.focus, effective) { f, o -> f to o.noDucking }.collect { focusKeeper?.reconsider() } }
+        scope.launch { effective.collect { applyReplayGain() } }
+        scope.launch { OutputChoice.chosen.collect { refreshKind() } }
         scope.launch { restore() }
         scope.launch { countPlays() }
     }
+
+    /** The settings that apply now, on the output in use. */
+    private val effective = kotlinx.coroutines.flow.MutableStateFlow(app.aether.core.model.OutputSettings())
+    private val kind = kotlinx.coroutines.flow.MutableStateFlow(app.aether.core.model.OutputKind.Speaker)
+
+    private var focusKeeper: FocusKeeper? = null
+
+    private val rgMain = ReplayGainProcessor()
+    private val rgHelper = ReplayGainProcessor()
+
+    /** Each player's gain from its song's tags; none where the song is to reach a direct output untouched. */
+    private fun applyReplayGain() {
+        val o = effective.value
+        val rg = env.replayGain.value
+        val untouched = o.noEqualiser
+        fun gainOf(p: Player): Float? = if (untouched) null else app.aether.core.model.ReplayGainMath.gainDb(ReplayGainProcessor.tagsOf(p.currentTracks), rg)
+        val db = gainOf(player)
+        rgMain.gain = app.aether.core.model.ReplayGainMath.linear(db)
+        helperPlayer?.let { rgHelper.gain = app.aether.core.model.ReplayGainMath.linear(gainOf(it)) }
+        app.aether.player.output.OutputStatus.update { it.copy(replayGainDb = db?.takeIf { d -> d != 0f }) }
+        reportRoute()
+    }
+
+    /**
+     * The kind of output the music goes to. A USB DAC counts as plugged in whoever holds it (Shiny's own driver takes it
+     * away from Android's list); a place picked in «Dónde suena» comes first.
+     */
+    private fun refreshKind() {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        val outs = am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).orEmpty().toList()
+        fun of(d: android.media.AudioDeviceInfo): app.aether.core.model.OutputKind = when (d.type) {
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> app.aether.core.model.OutputKind.UsbDac
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG, android.media.AudioDeviceInfo.TYPE_AUX_LINE -> app.aether.core.model.OutputKind.Wired
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            android.media.AudioDeviceInfo.TYPE_BLE_HEADSET, android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> app.aether.core.model.OutputKind.Bluetooth
+            else -> app.aether.core.model.OutputKind.Speaker
+        }
+        val chosen = OutputChoice.chosen.value?.let { id -> outs.firstOrNull { it.id == id } }
+        val usbHeld = ::usb.isInitialized && (usb.dac != null || usb.resting)
+        val usbPlugged = getSystemService(android.hardware.usb.UsbManager::class.java)?.deviceList?.values?.any(app.aether.player.output.UsbDac::isAudio) == true
+        kind.value = when {
+            chosen != null -> of(chosen)
+            usbHeld || usbPlugged -> app.aether.core.model.OutputKind.UsbDac
+            else -> outs.map(::of).minByOrNull { it.priority } ?: app.aether.core.model.OutputKind.Speaker
+        }
+    }
+
+    private val app.aether.core.model.OutputKind.priority: Int
+        get() = when (this) {
+            app.aether.core.model.OutputKind.UsbDac -> 0
+            app.aether.core.model.OutputKind.Wired -> 1
+            app.aether.core.model.OutputKind.Bluetooth -> 2
+            app.aether.core.model.OutputKind.Speaker -> 3
+        }
+
+    private lateinit var usb: app.aether.player.output.UsbExclusive
+
+    private val rerouteNow = Runnable { reroute() }
+    private val rerouteHandler by lazy { android.os.Handler(mainLooper) }
+
+    /**
+     * [reroute], once, a moment from now (several changes at once make one). A DAC just given back with a reset
+     * is waited for until Android has it again (a few seconds at most), or the sound would go to its old, mute stream.
+     */
+    private fun rerouteSoon() {
+        rerouteHandler.removeCallbacks(rerouteNow)
+        val since = android.os.SystemClock.elapsedRealtime() - usb.resetAt
+        val am = getSystemService(android.media.AudioManager::class.java)
+        val back = am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)?.any {
+            it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+        } ?: true
+        if (since in 0..6_000 && (!back || since < 1_500)) {
+            if (since < 1_500) app.aether.player.output.OutputStatus.log("Esperando a que Android vuelva a ver el DAC")
+            rerouteHandler.postDelayed({ rerouteSoon() }, 500)
+            return
+        }
+        rerouteHandler.postDelayed(rerouteNow, 150)
+    }
+
+    /** The song's sound path made again (a new output for the same song), from where it is, playing if it was. */
+    private fun reroute() {
+        if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) return
+        val playing = player.playWhenReady
+        val index = player.currentMediaItemIndex
+        val at = player.currentPosition
+        app.aether.player.output.OutputStatus.log("Rehaciendo la salida en ${at / 1000} s")
+        player.stop()
+        player.prepare()
+        player.seekTo(index, at)
+        player.playWhenReady = playing
+    }
+
+    /** «Liberar el DAC en pausa»: let go a little after a pause that stays. */
+    private var restJob: kotlinx.coroutines.Job? = null
 
     /** The crossfade's second player, once made (it gets the loudness too). */
     private var helperPlayer: ExoPlayer? = null
 
     /** The boost as set now. */
     private var boost = app.aether.core.model.SoundBoost()
+    /** How much of the tone the soft equaliser leaves at this volume (1: all). */
+    private var toneShare = 1f
+
+    /** The music volume, 0 to 1, for the soft equaliser. */
+    private val volumeLevel = kotlinx.coroutines.flow.MutableStateFlow(1f)
+    private var volumeWatch: android.database.ContentObserver? = null
+
+    private fun readVolume() {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val level = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
+        volumeLevel.value = level
+        // «Pausar con el volumen en 0»: down to nothing pauses; raised again, the music Shiny paused plays on.
+        if (!::player.isInitialized) return
+        if (player.playWhenReady && level > 0f) pausedAtZero = false
+        if (!env.pauseAtZero.value) { pausedAtZero = false; return }
+        if (level == 0f && player.playWhenReady) { pausedAtZero = true; player.pause() }
+        else if (level > 0f && pausedAtZero) { pausedAtZero = false; player.play() }
+    }
+
+    /** The music was paused by the volume reaching 0, not by the listener. */
+    private var pausedAtZero = false
+
+    /** The phone's volume settings change with every press of the volume keys. */
+    private fun watchVolume() {
+        readVolume()
+        val watch = object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
+            override fun onChange(selfChange: Boolean) = readVolume()
+        }
+        volumeWatch = watch
+        contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, watch)
+        // Some phones keep the volume out of their settings: Android's own word of a volume change is heard too.
+        val heard = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) = readVolume()
+        }
+        volumeHeard = heard
+        androidx.core.content.ContextCompat.registerReceiver(this, heard, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+    private var volumeHeard: android.content.BroadcastReceiver? = null
     /** Each player's loudness, by its audio session. */
     private val enhancers = HashMap<Int, android.media.audiofx.LoudnessEnhancer>()
 
@@ -293,7 +502,7 @@ class PlaybackService : MediaLibraryService() {
     private fun loudness(p: ExoPlayer, b: app.aether.core.model.SoundBoost) {
         val session = p.audioSessionId
         if (session == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET || session == 0) return
-        val gainMb = (b.volumeDb + b.bassDb) * 100
+        val gainMb = ((b.volumeDb + b.toneDb * toneShare) * 100).toInt()
         runCatching {
             val e = enhancers.getOrPut(session) { android.media.audiofx.LoudnessEnhancer(session) }
             e.setTargetGain(gainMb)
@@ -305,7 +514,7 @@ class PlaybackService : MediaLibraryService() {
     private fun reportRoute() {
         session?.setSessionExtras(Bundle().apply {
             putString(EXTRA_OUTPUT, route.device)
-            putBoolean(EXTRA_BIT_PERFECT, route.bitPerfect && !equaliser.shaping && !boost.any && !widener.shaping)
+            putBoolean(EXTRA_BIT_PERFECT, route.bitPerfect && !equaliser.shaping && !boost.any && !widener.shaping && !rgMain.shaping)
             carried?.let { putBundle(EXTRA_CARRIED, it.toBundle()) }
         })
     }
@@ -386,8 +595,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        volumeWatch?.let(contentResolver::unregisterContentObserver)
+        volumeHeard?.let { runCatching { unregisterReceiver(it) } }
+        focusKeeper?.stop()
         getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(outputsWatch)
         if (Build.VERSION.SDK_INT >= 34) (bitPerfect as? BitPerfect)?.stop()
+        if (Build.VERSION.SDK_INT >= 34) app.aether.player.output.HiRes.clear(this)
+        usb.stop()
         saveNow()
         AudioPipeline.publish(null)
         crossfader.release()
@@ -407,11 +621,11 @@ class PlaybackService : MediaLibraryService() {
     private val mainShaper = TransitionProcessor(incoming = true)
     private val helperShaper = TransitionProcessor(incoming = false)
 
-    private fun buildHelper(): ExoPlayer = (ExoPlayer.Builder(this, ShapedRenderers(this, helperEqualiser, helperMeter, helperShaper, helperWidener).setEnableAudioFloatOutput(true))
+    private fun buildHelper(): ExoPlayer = (ExoPlayer.Builder(this, ShapedRenderers(this, helperEqualiser, helperMeter, helperShaper, helperWidener, gain = rgHelper).setEnableAudioFloatOutput(true))
         .setMediaSourceFactory(ChosenSources(this, env, DefaultMediaSourceFactory(audio)))
         .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBackBuffer(15_000, true).build())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-        .build()).also { helperPlayer = it; helperChain.attach(it); loudness(it, boost); sendTo(it, OutputChoice.chosen.value) }
+        .build()).also { helperPlayer = it; helperChain.attach(it); it.addListener(object : Player.Listener { override fun onTracksChanged(tracks: androidx.media3.common.Tracks) = applyReplayGain() }); loudness(it, boost); sendTo(it, OutputChoice.chosen.value) }
 
     /** The music to the output with this id (null: wherever the phone sends it). One that isn't there is let go. */
     private fun sendTo(to: ExoPlayer, id: Int?) {
@@ -424,7 +638,9 @@ class PlaybackService : MediaLibraryService() {
 
     /** The chosen output unplugged or out of reach: the music goes where the phone sends it. */
     private val outputsWatch = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>) = refreshKind()
         override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>) {
+            refreshKind()
             val chosen = OutputChoice.chosen.value ?: return
             if (removedDevices.any { it.id == chosen }) OutputChoice.choose(null)
         }
@@ -559,6 +775,12 @@ class PlaybackService : MediaLibraryService() {
         // A copy waiting for its moment: a pause, or a seek (which is a wait for the music anyway).
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!playWhenReady) pendingCopy?.let { switchToCopy(it, player.currentPosition) }
+            restJob?.cancel()
+            if (!playWhenReady && effective.value.releaseOnPause && usb.dac != null) {
+                restJob = scope.launch { kotlinx.coroutines.delay(3_000); if (!player.playWhenReady) usb.rest() }
+            }
+            // Taken again after a rest: its onChanged makes the new way out.
+            if (playWhenReady) usb.wake()
         }
 
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -568,6 +790,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
             // A new song may be a new format: the route is looked at again.
             if (Build.VERSION.SDK_INT >= 34) (bitPerfect as? BitPerfect)?.reconsider()
+            applyReplayGain()
         }
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = saveSoon()
         override fun onRepeatModeChanged(repeatMode: Int) = saveSoon()

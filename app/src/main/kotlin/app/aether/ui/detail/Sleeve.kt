@@ -347,7 +347,7 @@ internal fun SleeveRow(
 private val NumberWidth = 34.dp
 /** Where a row's cover stands, with the room after it. */
 private val CoverLead = 62.dp
-private val TitleStyle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.W500, fontSize = 14.5.sp, lineHeight = 19.sp)
+private val TitleStyle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.W700, fontSize = 14.5.sp, lineHeight = 19.sp)
 private val ArtistStyle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.W400, fontSize = 11.5.sp, lineHeight = 15.sp, color = Ink.Grey, letterSpacing = (-0.1).sp)
 private val NumberStyle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.W400, fontSize = 14.sp, lineHeight = 18.sp)
 /** The check on a song that's on the phone. */

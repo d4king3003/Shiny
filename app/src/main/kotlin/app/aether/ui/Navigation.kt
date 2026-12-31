@@ -34,6 +34,7 @@ sealed interface Route {
     data object Moods : Route { override val key = "moods" }
     data object Settings : Route { override val key = "settings" }
     data object Equaliser : Route { override val key = "equaliser" }
+    data object Output : Route { override val key = "output" }
     data object PlayerMods : Route { override val key = "player-mods" }
 
     /** Offline music as a playlist; with a [path], one of the phone's folders inside it. */

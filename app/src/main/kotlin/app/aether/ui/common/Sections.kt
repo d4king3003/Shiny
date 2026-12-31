@@ -67,13 +67,14 @@ import app.aether.ui.detail.SleeveList
 
 /** One section of any feed: its heading, then its items in the form that suits them. */
 @Composable
-fun SectionBlock(section: FeedSection, modifier: Modifier = Modifier, topSpace: Dp = 52.dp, drift: Boolean = false) {
+fun SectionBlock(section: FeedSection, modifier: Modifier = Modifier, topSpace: Dp = 52.dp, drift: Boolean = false, script: Boolean = false) {
     val actions = LocalActions.current
     Column(modifier.separate().fillMaxWidth().padding(top = topSpace)) {
         SectionHeading(
             section.title,
             strapline = section.strapline,
             onMore = section.more?.let { d -> { actions.nav.open(Route.Browse(d, section.title)) } },
+            script = script,
         )
         Spacer(Modifier.height(18.dp))
         val tracks = section.items.filterIsInstance<Track>()

@@ -38,10 +38,28 @@ class EqualiserStore(private val context: Context, scope: CoroutineScope) {
 
     private val _chosenId = MutableStateFlow(prefs.getString(CHOSEN, null) ?: EqTunings.Flat.id)
 
+    private val _manual = MutableStateFlow(readManual())
+    /** The bands moved by hand. */
+    val manual: StateFlow<app.aether.core.model.ManualBands> = _manual.asStateFlow()
+
     /** The chosen one, Flat if what was chosen has gone. */
-    val chosen: StateFlow<EqProfile> = combine(_chosenId, _imported, _headphones) { id, mine, phones ->
-        EqTunings.All.firstOrNull { it.id == id } ?: mine.firstOrNull { it.id == id } ?: phones.firstOrNull { it.id == id } ?: EqTunings.Flat
+    val chosen: StateFlow<EqProfile> = combine(_chosenId, _imported, _headphones, _manual) { id, mine, phones, manual ->
+        if (id == app.aether.core.model.ManualBands.Id) manual.profile()
+        else EqTunings.All.firstOrNull { it.id == id } ?: mine.firstOrNull { it.id == id } ?: phones.firstOrNull { it.id == id } ?: EqTunings.Flat
     }.stateIn(scope, SharingStarted.Eagerly, EqTunings.Flat)
+
+    /** The bands as moved: chosen, and kept. */
+    fun setManual(bands: app.aether.core.model.ManualBands) {
+        _manual.value = bands
+        prefs.edit().putInt(MANUAL_COUNT, bands.count).putString(MANUAL_GAINS, bands.gains.joinToString(",")).apply()
+        if (_chosenId.value != app.aether.core.model.ManualBands.Id || !_on.value) choose(app.aether.core.model.ManualBands.Id)
+    }
+
+    private fun readManual(): app.aether.core.model.ManualBands {
+        val count = prefs.getInt(MANUAL_COUNT, 10).takeIf { it in app.aether.core.model.ManualBands.Counts } ?: 10
+        val gains = prefs.getString(MANUAL_GAINS, null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
+        return app.aether.core.model.ManualBands(count, gains?.takeIf { it.size == count } ?: List(count) { 0f })
+    }
 
     /** What the music should go through; null when nothing should touch it. */
     val shaping: StateFlow<EqProfile?> = combine(_on, chosen) { on, profile -> profile.takeIf { on && it.shaping } }
@@ -132,5 +150,7 @@ class EqualiserStore(private val context: Context, scope: CoroutineScope) {
         const val ON = "on"
         const val CHOSEN = "chosen"
         const val IMPORTED = "imported"
+        const val MANUAL_COUNT = "manual_count"
+        const val MANUAL_GAINS = "manual_gains"
     }
 }

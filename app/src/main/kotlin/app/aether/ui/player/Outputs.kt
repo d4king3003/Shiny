@@ -55,7 +55,7 @@ internal data class OutputPlace(val id: Int, val type: Int, val name: String, va
 internal data class OutputsNow(val places: List<OutputPlace>, val sounding: Int?)
 
 /** The sheet's height: the head, the automatic row and a few outputs. */
-internal val OutputSheetHeight = 460.dp
+internal val OutputSheetHeight = 530.dp
 
 private val Bluetooth = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26 /* BLE_HEADSET */, 27 /* BLE_SPEAKER */, 30 /* BLE_BROADCAST */)
 private val Wired = setOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_AUX_LINE)
@@ -141,8 +141,9 @@ internal fun OutputLine(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** «Dónde suena»: the phone's own choice, then each output there is; the one picked carries a check. */
 @Composable
-internal fun OutputSheet() {
+internal fun OutputSheet(onLeave: () -> Unit = {}) {
     val now = rememberOutputs()
+    val actions = app.aether.ui.LocalActions.current
     val chosen by OutputChoice.chosen.collectAsStateWithLifecycle()
     val haptics = LocalHaptics.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -173,6 +174,15 @@ internal fun OutputSheet() {
             style = Type.Meta.copy(color = Ink.Grey),
             modifier = Modifier.padding(horizontal = 6.dp),
         )
+        Spacer(Modifier.height(22.dp))
+        // Ajustes → Salida de audio: the drivers (Normal, Resolución alta, USB exclusiva) and their settings.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            app.aether.core.designsystem.component.GlassPill(
+                "Configuración de salida de audio",
+                trailingIcon = Glyph.Forward,
+                onClick = { onLeave(); actions.go(app.aether.ui.Route.Output) },
+            )
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

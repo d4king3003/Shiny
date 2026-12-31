@@ -212,7 +212,11 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
                                 BasicText(track.artistLine, style = Sans.copy(fontSize = 24.sp, lineHeight = 28.sp, color = Color.White.copy(alpha = 0.72f)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = toArtist)
                             }
                             Spacer(Modifier.size(12.dp))
-                            more()
+                            // "More", and under it the analysis of the file when the song is one on the phone.
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                more()
+                                AnalysisKey(track)
+                            }
                         }
                         Spacer(Modifier.height(22.dp))
                         // The line being sung, and a chevron: touch it for all the words.
@@ -313,7 +317,7 @@ fun NowPlayingMinimal(player: DragState, onClose: () -> Unit, menu: (@Composable
             HeardLine({ outputSheet.show() }, quality = false)
         }
         DragSheet(queueSheet) { QueueSheet(state) }
-        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet() }
+        DragSheet(outputSheet, OutputSheetHeight) { OutputSheet(onLeave = { outputSheet.hide() }) }
         menu?.invoke()
         if (lyricsPane.visible) {
             Box(

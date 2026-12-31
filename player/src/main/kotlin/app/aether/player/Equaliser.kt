@@ -28,14 +28,24 @@ internal class ShapedRenderers(
     private val shaper: TransitionProcessor? = null,
     /** The optional stereo widening, after the equaliser. */
     private val widener: StereoWidener? = null,
+    /** Where the sound goes (Ajustes → Salida de audio); null: Android's own AudioTrack. */
+    private val outputs: androidx.media3.exoplayer.audio.AudioOutputProvider? = null,
+    /** Replay Gain, first of all. */
+    private val gain: ReplayGainProcessor? = null,
 ) : DefaultRenderersFactory(context) {
+    init {
+        // Shiny's FFmpeg decoder goes first: it offers itself only while it's chosen, otherwise Android's decoders play.
+        setExtensionRendererMode(EXTENSION_RENDERER_MODE_PREFER)
+    }
+
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
             // The meter after the equaliser hears what's heard, and passes every byte on as it came. The shaper may
             // stretch the song's tempo: the chain then tells the sink how much of the song a stretch of output was.
-            .setAudioProcessorChain(ShapedChain(listOfNotNull(equaliser, widener, shaper, meter).toTypedArray(), shaper))
+            .setAudioProcessorChain(ShapedChain(listOfNotNull(gain, equaliser, widener, shaper, meter).toTypedArray(), shaper))
+            .apply { outputs?.let { setAudioOutputProvider(it) } }
             .build()
 }
 

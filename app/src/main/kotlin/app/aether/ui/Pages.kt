@@ -314,6 +314,7 @@ private fun Screen(route: Route) {
         Route.Moods -> MoodsScreen()
         Route.Settings -> SettingsScreen()
         Route.Equaliser -> app.aether.ui.settings.EqualiserScreen()
+        Route.Output -> app.aether.ui.settings.OutputScreen()
         Route.PlayerMods -> app.aether.ui.settings.PlayerModsScreen()
         is Route.OnThisPhone -> app.aether.ui.library.OnThisPhoneScreen(route.path)
         Route.Kept -> app.aether.ui.library.KeptScreen()

@@ -302,11 +302,11 @@ fun HomeScreen() {
             is Load.Failed -> item(key = "failed") { Notice(load.title, load.body, action = "Reintentar", onAction = retry) }
             is Load.Ready -> {
                 item(key = "recent") {
-                    if (filterTitle == null && recent.isNotEmpty()) SectionBlock(FeedSection("Escuchado recientemente", recent, strapline = "De lo que escuchas", style = SectionStyle.CAROUSEL), drift = true)
+                    if (filterTitle == null && recent.isNotEmpty()) SectionBlock(FeedSection("Escuchado recientemente", recent, strapline = "De lo que escuchas", style = SectionStyle.CAROUSEL), drift = true, script = true)
                 }
                 item(key = "yours") {
                     if (filterTitle == null && playlists.isNotEmpty()) Column(Modifier.separate().fillMaxWidth().padding(top = 52.dp)) {
-                        SectionHeading("Tus playlists", strapline = "Creadas por ti", onMore = { actions.nav.select(Tab.Library) })
+                        SectionHeading("Tus playlists", strapline = "Creadas por ti", onMore = { actions.nav.select(Tab.Library) }, script = true)
                         Spacer(Modifier.height(18.dp))
                         val rowState = rememberLazyListState()
                         LazyRow(
@@ -328,7 +328,7 @@ fun HomeScreen() {
                 }
                 // A section the continuation repeats is shown once (and can't break the list's keys).
                 val sections = (load.value.sections + more?.sections.orEmpty()).distinctBy(::sectionKey)
-                items(sections, key = ::sectionKey) { SectionBlock(it, drift = recent.isEmpty() && picks.isNullOrEmpty() && it === sections.firstOrNull()) }
+                items(sections, key = ::sectionKey) { SectionBlock(it, drift = recent.isEmpty() && picks.isNullOrEmpty() && it === sections.firstOrNull(), script = true) }
                 item(key = "tail") {
                     val m = more
                     val token = m?.next
@@ -754,7 +754,7 @@ private fun PicksBlock(picks: Picks) {
                 .semantics { role = androidx.compose.ui.semantics.Role.Button; contentDescription = "Recomendaciones. Toca para buscar otras canciones" }
                 .clickable(interactionSource = press, indication = null) { ask() },
             contentAlignment = Alignment.Center,
-        ) { Txt("Recomendaciones", Type.Display, align = androidx.compose.ui.text.style.TextAlign.Center) }
+        ) { Txt("Recomendaciones", Type.Headline, align = androidx.compose.ui.text.style.TextAlign.Center) }
         androidx.compose.animation.AnimatedVisibility(
             visible = hint || picks.busy,
             enter = androidx.compose.animation.fadeIn(tween(260)) + androidx.compose.animation.expandVertically(tween(300)) + androidx.compose.animation.slideInVertically(tween(300)) { -it / 2 },

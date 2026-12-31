@@ -20,6 +20,17 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var updateCheck: Job? = null
 
+    /** «Panel de volumen» on: the volume keys move the music's volume and show Shiny's own bar, not Android's. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val up = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+        val down = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if ((up || down) && (application as AetherApp).container.settings.volumePanel.value) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) app.aether.ui.VolumePanel.press(this, up)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -50,7 +61,9 @@ class MainActivity : ComponentActivity() {
             }
             container.playback.stage(app.aether.core.model.PlaybackState(status = app.aether.core.model.PlaybackStatus.PAUSED, queue = songs, index = 1, positionMs = 78_000, durationMs = 214_000))
         }
-        setContent { AetherRoot(container, playBoot = coldStart, systemReducesMotion = systemReducesMotion, previewWelcome = previewWelcome) }
+        // «Animación de inicio» off: straight to the rooms (the welcome, the first time, still comes).
+        val film = coldStart && (container.settings.bootAnimation.value || !container.settings.onboarded.value)
+        setContent { AetherRoot(container, playBoot = film, systemReducesMotion = systemReducesMotion, previewWelcome = previewWelcome) }
         // Full screen (PODIUM's D-85): Android's bars hidden while the setting is on; a swipe from the
         // edge shows them for a moment. The pages keep the room the bars take, so nothing moves under
         // the camera or jumps when they come and go.
